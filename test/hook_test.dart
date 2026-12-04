@@ -1180,7 +1180,7 @@ void main() {
             );
             expect(
               asset.file!.toFilePath(),
-              contains('litert-$testVersion/${target.targetKey}'),
+              contains(p.join('litert-$testVersion', target.targetKey)),
             );
             expect(
               File.fromUri(asset.file!).readAsBytesSync(),
