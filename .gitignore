@@ -1,0 +1,24 @@
+# Dart / Pub tooling & build outputs (trailing slash preserves hook/build.dart)
+.dart_tool/
+.packages
+build/
+pubspec.lock
+coverage/
+doc/api/
+
+# OS & editor scratch files
+.DS_Store
+Thumbs.db
+*~
+*.swp
+
+# Native binaries
+*.so
+*.so.*
+*.dylib
+*.dll
+*.a
+
+# Python bytecode
+__pycache__/
+*.pyc

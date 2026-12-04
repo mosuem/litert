@@ -1,0 +1,13 @@
+# Test configuration for the litert package.
+tags:
+  tier1:
+    description: Core inference and API coverage
+  tier2:
+    description: Boundary, dynamic shapes, quantization, and error-handling cases
+  tier3:
+    description: Cross-feature combinations and concurrency
+  tier4:
+    description: End-to-end differential conformance scenarios
+    timeout: 4x
+
+timeout: 2x
