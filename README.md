@@ -33,6 +33,8 @@ all it takes - no system install or Flutter dependency needed.
 - Full raw C API available via `package:litert/ffi.dart`.
 - Official prebuilt binaries downloaded automatically via Dart build hooks and
   verified against pinned SHA-256 digests.
+- Verified by a 4-tier differential conformance suite comparing Dart outputs
+  against Python `ai-edge-litert` (`CompiledModel` and `Interpreter`) and NumPy.
 
 ## Quick start
 
@@ -82,10 +84,23 @@ void main() {
 }
 ```
 
-[`example/litert_example.dart`](https://github.com/mosuem/litert/blob/main/example/litert_example.dart)
-has a longer runnable tour, and the
-[API reference](https://pub.dev/documentation/litert/latest/) covers everything
-else.
+## Examples
+
+- [`example/litert_example.dart`](https://github.com/mosuem/litert/blob/main/example/litert_example.dart) -
+  short tour of one-shot inference and reusable `TensorBuffer`s.
+- [`example/cnn_classifier_example.dart`](https://github.com/mosuem/litert/blob/main/example/cnn_classifier_example.dart) -
+  end-to-end 2D CNN classification on 8x8 patterns using zero-copy locked
+  buffers and CPU thread options.
+- [`example/transformer_attention_example.dart`](https://github.com/mosuem/litert/blob/main/example/transformer_attention_example.dart) -
+  multi-model Transformer grouped-query attention pipeline (`q_einsum`,
+  `k_einsum`, mixed `float32`/`int32` `rope`, and `attn_vec_einsum`) sharing
+  one `Environment`.
+- [`example/dynamic_multi_signature_example.dart`](https://github.com/mosuem/litert/blob/main/example/dynamic_multi_signature_example.dart) -
+  dynamic batch resizing, switching across multiple signatures with buffer
+  chaining, and per-tensor `int8` quantization.
+
+See the [API reference](https://pub.dev/documentation/litert/latest/) for the
+rest of the API.
 
 ## Platforms
 

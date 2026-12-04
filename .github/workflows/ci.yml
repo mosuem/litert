@@ -28,6 +28,17 @@ jobs:
         with:
           sdk: stable
 
+      - name: Setup Python for differential oracle
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Python oracle dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install ai-edge-litert==2.4.1 numpy
+          python -c "import os, sys; f = open(os.environ['GITHUB_ENV'], 'a', encoding='utf-8'); f.write('ORACLE_PYTHON=' + sys.executable + chr(10)); f.close()"
+
       - name: Install Dart dependencies
         run: dart pub get
 
@@ -40,5 +51,9 @@ jobs:
       - name: Run tests
         run: dart test -r expanded
 
-      - name: Run example
-        run: dart run example/litert_example.dart
+      - name: Run examples
+        run: |
+          dart run example/litert_example.dart
+          dart run example/cnn_classifier_example.dart
+          dart run example/transformer_attention_example.dart
+          dart run example/dynamic_multi_signature_example.dart

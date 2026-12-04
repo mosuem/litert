@@ -16,11 +16,34 @@ To test against a system or local build of `libLiteRt` instead, configure
 
 ## Tests
 
-Run the test suite and the runnable example with:
+Run the test suite and the runnable examples with:
 
 ```bash
 dart test
 dart run example/litert_example.dart
+dart run example/cnn_classifier_example.dart
+dart run example/transformer_attention_example.dart
+dart run example/dynamic_multi_signature_example.dart
+```
+
+The differential conformance tests compare Dart inference against Python
+`ai-edge-litert` (`CompiledModel` and `Interpreter`) and NumPy. They are split
+into `tier1` through `tier4` tags in `dart_test.yaml` and use the Python
+interpreter pointed to by `ORACLE_PYTHON` (install `ai-edge-litert==2.4.1` and
+`numpy` in a virtualenv first):
+
+```bash
+ORACLE_PYTHON=.venv/bin/python3 dart test -t tier1
+ORACLE_PYTHON=.venv/bin/python3 dart test -t tier2
+ORACLE_PYTHON=.venv/bin/python3 dart test -t tier3
+ORACLE_PYTHON=.venv/bin/python3 dart test -t tier4
+```
+
+To regenerate the synthetic `.tflite` models in `test/testdata/conformance/`,
+run:
+
+```bash
+.venv/bin/python3 tool/generate_models.py
 ```
 
 Before opening a pull request, also check formatting and static analysis:
