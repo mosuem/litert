@@ -172,8 +172,9 @@ final class ArtifactFetcher {
         // persist if the subsequent re-fetch fails.
         await cachedFile.delete();
       }
-    } on PathNotFoundException {
-      // Another concurrent process removed or replaced the file; treat as miss.
+    } on FileSystemException {
+      // Another concurrent process removed, locked, or replaced the file;
+      // treat as cache miss and let the verified fetch/install handle races.
     }
 
     final cacheDir = cachedFile.parent;
@@ -244,9 +245,24 @@ final class ArtifactFetcher {
             );
           }
 
-          await tempFile.rename(cachedFile.path);
-          renamed = true;
-          return cachedFile.uri;
+          try {
+            await tempFile.rename(cachedFile.path);
+            renamed = true;
+            return cachedFile.uri;
+          } on FileSystemException {
+            // On Windows, concurrent renames onto an existing or open cache
+            // target can throw PathAccessException (ERROR_ACCESS_DENIED). If a
+            // peer already installed the verified artifact, reuse it; otherwise
+            // retry the rename/fetch with backoff.
+            if (await _hasMatchingHash(cachedFile, normalizedExpected)) {
+              return cachedFile.uri;
+            }
+            if (attempt < maxAttempts) {
+              await _backoff(attempt);
+              continue;
+            }
+            rethrow;
+          }
         } on ArtifactDownloadException {
           rethrow;
         } on ArtifactHashMismatchException {
@@ -319,6 +335,17 @@ final class ArtifactFetcher {
       throw StateError('Unreachable retry loop termination for $downloadUri.');
     } finally {
       httpClient.close(force: true);
+    }
+  }
+
+  Future<bool> _hasMatchingHash(File file, String expectedSha256) async {
+    try {
+      if (!await file.exists()) {
+        return false;
+      }
+      return await computeFileSha256(file) == expectedSha256;
+    } on FileSystemException {
+      return false;
     }
   }
 
