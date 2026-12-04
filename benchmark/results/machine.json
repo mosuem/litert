@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "timestamp_utc": "2026-12-04T14:55:33Z",
+  "hostname": "mosumbig.c.googlers.com",
+  "os": "Linux-7.1.6-1rodete1-amd64-x86_64-with-glibc2.43",
+  "kernel": "7.1.6-1rodete1-amd64",
+  "arch": "x86_64",
+  "cpu_model": "Intel(R) Xeon(R) CPU @ 2.60GHz",
+  "logical_cpus": 48,
+  "physical_cores": 24,
+  "caches": {
+    "L1d": "1.1 MiB (24 instances)",
+    "L1i": "768 KiB (24 instances)",
+    "L2": "30 MiB (24 instances)",
+    "L3": "54 MiB (1 instance)"
+  },
+  "simd_flags": [
+    "sse4_1",
+    "sse4_2",
+    "avx",
+    "avx2",
+    "fma",
+    "f16c",
+    "avx512f",
+    "avx512bw",
+    "avx512vl",
+    "avx512_vnni"
+  ],
+  "load_avg": [
+    4.29,
+    12.93,
+    13.88
+  ],
+  "dart_version": "Dart SDK version: 3.14.0-5.0.dev (dev) (Thu Jul 9 05:02:12 2026 -0700) on \"linux_x64\"",
+  "package_litert_version": "0.1.1",
+  "python_version": "3.13.18",
+  "ai_edge_litert_version": "2.4.1",
+  "numpy_version": "2.5.5"
+}

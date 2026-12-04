@@ -35,6 +35,10 @@ all it takes - no system install or Flutter dependency needed.
   verified against pinned SHA-256 digests.
 - Verified by a 4-tier differential conformance suite comparing Dart outputs
   against Python `ai-edge-litert` (`CompiledModel` and `Interpreter`) and NumPy.
+- In [the benchmarks](https://github.com/mosuem/litert/blob/main/benchmark/RESULTS.md),
+  reusable `TensorBuffer`s run small models in 2-3.4 us (2.2-2.8x faster than
+  Python `CompiledModel`, ~300 ns over raw FFI) and scale up to 4.2x with 4 CPU
+  threads on `conv2d_relu`.
 
 ## Quick start
 
