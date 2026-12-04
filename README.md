@@ -106,6 +106,37 @@ void main() {
 See the [API reference](https://pub.dev/documentation/litert/latest/) for the
 rest of the API.
 
+## Benchmarks
+
+Median end-to-end inference latency (write input, run, read output) from a
+3-round AOT benchmark on Linux x86_64 (`litert` 0.1.1 vs Python
+`ai-edge-litert` 2.4.1 and single-threaded NumPy 2.5.5). Ratios are relative to
+`ours reusable 1t` (higher means slower than `ours reusable 1t`).
+
+| Workload | ours reusable 1t | ours one-shot 1t | ours reusable 4t | py CompiledModel 1t | py Interpreter 1t | numpy |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `cnn_classifier` | 2.64 us | 5.88 us (2.23x) | 5.77 us (2.19x) | 6.35 us (2.41x) | 2.46 us (0.93x) | 53.2 us (20.2x) |
+| `dynamic_mlp/b1` | 2.12 us | 5.26 us (2.48x) | 2.15 us (1.01x) | 5.89 us (2.78x) | 2.00 us (0.95x) | 15.8 us (7.44x) |
+| `quantized_int8_mlp` | 2.04 us | 5.10 us (2.50x) | 2.02 us (0.99x) | 5.69 us (2.79x) | 1.88 us (0.92x) | 9.53 us (4.67x) |
+| `softmax` | 2.95 us | 7.34 us (2.49x) | 5.29 us (1.79x) | 7.22 us (2.45x) | 2.86 us (0.97x) | 16.5 us (5.59x) |
+| `q_einsum` | 302 us | 652 us (2.16x) | 144 us (0.48x) | 310 us (1.03x) | 298 us (0.99x) | - |
+| `rope` | 880 us | 1.24 ms (1.41x) | 447 us (0.51x) | 972 us (1.10x) | 947 us (1.08x) | - |
+| `rms_norm` | 1.06 ms | 2.75 ms (2.60x) | 766 us (0.73x) | 1.23 ms (1.17x) | 1.08 ms (1.02x) | 5.44 ms (5.15x) |
+| `conv2d_relu` | 26.5 ms | 28.5 ms (1.07x) | 6.37 ms (0.24x) | 37.0 ms (1.40x) | 37.1 ms (1.40x) | - |
+
+- On small models, `ours reusable 1t` is 2.2-2.8x faster than Python
+  `CompiledModel` and 2.1-2.6x faster than `ours one-shot 1t`. High-level
+  `CompiledModel.run()` adds ~270-360 ns over raw `package:litert/ffi.dart`.
+- On larger compute-bound models, 4 CPU threads speed up `conv2d_relu` by 4.2x
+  and `q_einsum` / `rope` by ~2x. Tiny sub-10 us models are faster on 1 thread.
+- Cold `Model.fromFile` + `CompiledModel.fromModel` takes 75-127 us, ~2.0-2.5x
+  faster than Python `CompiledModel` and ~1.2-1.8x faster than Python
+  `Interpreter`.
+
+See [benchmark/RESULTS.md](https://github.com/mosuem/litert/blob/main/benchmark/RESULTS.md)
+for all 17 workloads, pure `run()` vs raw FFI numbers, compile times,
+methodology, and correctness checks (146/146 passed).
+
 ## Platforms
 
 The package downloads prebuilt `libLiteRt` binaries from Google's official
