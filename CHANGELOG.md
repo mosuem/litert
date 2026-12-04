@@ -1,3 +1,7 @@
+## 0.1.1
+
+- Publish via GitHub Actions automated publishing.
+
 ## 0.1.0
 
 - Initial release wrapping LiteRT (`libLiteRt`) 2.4.1.
