@@ -71,6 +71,8 @@ case "$target_key" in
       "-DCMAKE_CXX_FLAGS=-DWIN32 -D_WINDOWS -EHsc -Gy -Gw"
       -DCMAKE_POLICY_DEFAULT_CMP0091=NEW
       -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
+      # Abseil picks its runtime library itself.
+      -DABSL_MSVC_STATIC_RUNTIME=ON
     )
     ;;
   *)

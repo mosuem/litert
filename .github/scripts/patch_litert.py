@@ -10,7 +10,8 @@ keeps every object file of TFLite, XNNPACK, Abseil and LiteRT, whether it is
 reachable or not. This replaces that with a normal link that only pulls in
 what the C functions of package:litert need, plus --gc-sections (-dead_strip
 on Apple), and exports exactly the functions that the generated Dart bindings
-use. On Windows, the module-definition file lists the same functions.
+use. On Windows, the module-definition file lists the same functions. It also
+drops the OpenGL framework, which iOS does not have.
 
 Writes the export lists to <output dir>:
   symbols.txt   one function per line
@@ -120,6 +121,21 @@ def main() -> None:
     )
     cmake.write_text(text)
     print(f'Patched {cmake} to export {len(symbols)} functions.')
+
+    # The runtime links the OpenGL framework on all Apple platforms, but iOS
+    # has none, and the CPU-only build does not use OpenGL.
+    runtime = source / 'litert' / 'runtime' / 'CMakeLists.txt'
+    original = runtime.with_name('CMakeLists.txt.orig')
+    if not original.exists():
+        original.write_text(runtime.read_text())
+    runtime.write_text(
+        replace_once(
+            original.read_text(),
+            '"-framework Metal" "-framework Foundation" "-framework OpenGL")',
+            '"-framework Metal" "-framework Foundation")',
+            runtime,
+        )
+    )
 
 
 if __name__ == '__main__':

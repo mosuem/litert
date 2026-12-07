@@ -140,6 +140,7 @@ jobs:
             arch: arm64
             deployment_target: '11.0'
             platform: MACOS
+            platform_id: '1'
           - target_key: macos-x64
             runner: macos-15-intel
             system: Darwin
@@ -147,6 +148,7 @@ jobs:
             arch: x86_64
             deployment_target: '10.15'
             platform: MACOS
+            platform_id: '1'
           - target_key: ios-arm64
             runner: macos-15
             system: iOS
@@ -154,6 +156,7 @@ jobs:
             arch: arm64
             deployment_target: '13.0'
             platform: IOS
+            platform_id: '2'
           - target_key: ios-arm64-sim
             runner: macos-15
             system: iOS
@@ -161,6 +164,7 @@ jobs:
             arch: arm64
             deployment_target: '13.0'
             platform: IOSSIMULATOR
+            platform_id: '7'
             simulator_smoke: true
             clang_target: arm64-apple-ios13.0-simulator
           - target_key: ios-x64-sim
@@ -170,6 +174,7 @@ jobs:
             arch: x86_64
             deployment_target: '13.0'
             platform: IOSSIMULATOR
+            platform_id: '7'
             simulator_smoke: true
             clang_target: x86_64-apple-ios13.0-simulator
     steps:
@@ -207,7 +212,7 @@ jobs:
           set -euxo pipefail
           lib="artifacts/libLiteRt-${{ matrix.target_key }}.dylib"
           bash .github/scripts/check_artifacts.sh macho "$lib" artifacts-symbols.txt
-          otool -l "$lib" | grep -A4 LC_BUILD_VERSION | grep -qE "platform ${{ matrix.platform }}$"
+          otool -l "$lib" | grep -A4 LC_BUILD_VERSION | grep -qE "platform (${{ matrix.platform }}|${{ matrix.platform_id }})$"
           otool -l "$lib" | grep -A4 LC_BUILD_VERSION | grep -qE "minos ${{ matrix.deployment_target }}$"
 
       - name: Smoke test
