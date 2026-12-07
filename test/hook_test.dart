@@ -37,11 +37,13 @@ Uint8List syntheticBinaryPayload(LiteRtTarget target, String label) {
     bytes[6] = 1; // EV_CURRENT
     // e_type = ET_DYN (3)
     bytes[16] = 3;
-    // e_machine (uint16 LE): 40 = EM_ARM, 62 = EM_X86_64, 183 = EM_AARCH64
+    // e_machine (uint16 LE): 40 = EM_ARM, 62 = EM_X86_64, 183 = EM_AARCH64,
+    // 243 = EM_RISCV
     final machine = switch (target.architecture) {
       Architecture.arm => 40,
       Architecture.arm64 => 183,
       Architecture.x64 => 62,
+      Architecture.riscv64 => 243,
       _ => throw StateError('Unexpected ELF arch: ${target.architecture}'),
     };
     bytes[18] = machine & 0xff;
@@ -224,64 +226,69 @@ Future<BuildOutput> _invokeHookWithSharedDir({
 
 void main() {
   group('LiteRtTarget', () {
-    test(
-      'defines all 10 prebuilt targets, 12 total targets, and sorted artifact paths',
-      () {
-        expect(prebuiltLiteRtTargets, hasLength(10));
-        expect(LiteRtTarget.prebuiltTargets, equals(prebuiltLiteRtTargets));
-        expect(supportedLiteRtTargets, hasLength(12));
-        expect(LiteRtTarget.allTargets, equals(supportedLiteRtTargets));
-        expect(allArtifactPaths, hasLength(10));
-        expect(LiteRtTarget.allArtifactPaths, equals(allArtifactPaths));
+    test('defines all 13 targets with prebuilt libraries and sorted artifact '
+        'paths', () {
+      expect(supportedLiteRtTargets, hasLength(13));
+      expect(LiteRtTarget.allTargets, equals(supportedLiteRtTargets));
+      expect(prebuiltLiteRtTargets, equals(supportedLiteRtTargets));
+      expect(LiteRtTarget.prebuiltTargets, equals(supportedLiteRtTargets));
+      expect(allArtifactPaths, hasLength(13));
+      expect(LiteRtTarget.allArtifactPaths, equals(allArtifactPaths));
 
-        final sortedCopy = List<String>.of(allArtifactPaths)..sort();
-        expect(allArtifactPaths, equals(sortedCopy));
+      final sortedCopy = List<String>.of(allArtifactPaths)..sort();
+      expect(allArtifactPaths, equals(sortedCopy));
 
+      expect(
+        allArtifactPaths,
+        equals(<String>[
+          'libLiteRt-android-arm.so',
+          'libLiteRt-android-arm64.so',
+          'libLiteRt-android-riscv64.so',
+          'libLiteRt-android-x64.so',
+          'libLiteRt-ios-arm64-sim.dylib',
+          'libLiteRt-ios-arm64.dylib',
+          'libLiteRt-ios-x64-sim.dylib',
+          'libLiteRt-linux-arm64.so',
+          'libLiteRt-linux-x64.so',
+          'libLiteRt-macos-arm64.dylib',
+          'libLiteRt-macos-x64.dylib',
+          'libLiteRt-windows-arm64.dll',
+          'libLiteRt-windows-x64.dll',
+        ]),
+      );
+
+      for (final target in supportedLiteRtTargets) {
+        final expectedCanonical = switch (target.os) {
+          OS.linux || OS.android => 'libLiteRt.so',
+          OS.macOS || OS.iOS => 'libLiteRt.dylib',
+          OS.windows => 'libLiteRt.dll',
+          _ => throw StateError('Unexpected OS: ${target.os}'),
+        };
+        expect(target.canonicalName, equals(expectedCanonical));
+        expect(target.defaultSystemLibrary, equals(target.canonicalName));
         expect(
-          allArtifactPaths,
-          equals(<String>[
-            'android_arm32/libLiteRt.so',
-            'android_arm64/libLiteRt.so',
-            'android_x86_64/libLiteRt.so',
-            'ios_arm64/libLiteRt.dylib',
-            'ios_sim_arm64/libLiteRt.dylib',
-            'linux_arm64/libLiteRt.so',
-            'linux_x86_64/libLiteRt.so',
-            'macos_arm64/libLiteRt.dylib',
-            'windows_arm64/libLiteRt.dll',
-            'windows_x86_64/libLiteRt.dll',
-          ]),
+          target.artifactPath,
+          equals(
+            'libLiteRt-${target.targetKey}.${expectedCanonical.split('.').last}',
+          ),
         );
 
-        for (final target in supportedLiteRtTargets) {
-          final expectedCanonical = switch (target.os) {
-            OS.linux || OS.android => 'libLiteRt.so',
-            OS.macOS || OS.iOS => 'libLiteRt.dylib',
-            OS.windows => 'libLiteRt.dll',
-            _ => throw StateError('Unexpected OS: ${target.os}'),
-          };
-          expect(target.canonicalName, equals(expectedCanonical));
-          expect(target.defaultSystemLibrary, equals(target.canonicalName));
+        final hasUpstream = !const <String>{
+          'macos-x64',
+          'ios-x64-sim',
+          'android-riscv64',
+        }.contains(target.targetKey);
+        expect(target.upstreamArtifactPath != null, equals(hasUpstream));
 
-          if (target == LiteRtTarget.macosX64 ||
-              target == LiteRtTarget.iosX64Sim) {
-            expect(target.hasPrebuilt, isFalse);
-            expect(target.artifactPath, isNull);
-          } else {
-            expect(target.hasPrebuilt, isTrue);
-            expect(target.artifactPath, isNotNull);
-          }
-
-          final code = _makeCodeConfig(
-            targetOS: target.os,
-            targetArchitecture: target.architecture,
-            targetIOSSdk: target.iosSdk ?? IOSSdk.iPhoneOS,
-          );
-          expect(LiteRtTarget.fromCodeConfig(code), same(target));
-          expect(LiteRtTarget.tryFromCodeConfig(code), same(target));
-        }
-      },
-    );
+        final code = _makeCodeConfig(
+          targetOS: target.os,
+          targetArchitecture: target.architecture,
+          targetIOSSdk: target.iosSdk ?? IOSSdk.iPhoneOS,
+        );
+        expect(LiteRtTarget.fromCodeConfig(code), same(target));
+        expect(LiteRtTarget.tryFromCodeConfig(code), same(target));
+      }
+    });
 
     test('rejects unsupported OS, architecture, and iOS SDK tuples', () {
       final unsupportedCases = <(OS, Architecture, IOSSdk)>[
@@ -308,20 +315,23 @@ void main() {
   });
 
   group('Manifest and LiteRtBuildOptions validation', () {
-    test('hashes.dart pins all 10 prebuilt targets with valid SHA-256s', () {
-      expect(manifest.version, matches(RegExp(r'^\d+\.\d+\.\d+$')));
+    test('hashes.dart pins all 13 targets with valid SHA-256s', () {
+      expect(
+        manifest.version,
+        matches(RegExp(r'^binaries-\d+\.\d+\.\d+-\d{8}-[0-9a-f]{12}$')),
+      );
       expect(
         LiteRtBuildOptions.validateReleaseVersion(manifest.version),
         equals(manifest.version),
       );
-      expect(manifest.fileHashes, hasLength(10));
+      expect(manifest.fileHashes, hasLength(13));
       expect(
         manifest.fileHashes.keys.toList(),
         equals(LiteRtTarget.allArtifactPaths),
       );
 
       final prebuiltPaths = <String>[
-        for (final target in LiteRtTarget.prebuiltTargets) target.artifactPath!,
+        for (final target in LiteRtTarget.prebuiltTargets) target.artifactPath,
       ]..sort();
       expect(manifest.fileHashes.keys.toList(), equals(prebuiltPaths));
 
@@ -335,7 +345,7 @@ void main() {
       }
     });
 
-    test('default release URL points to official LiteRT GCS bucket', () {
+    test('default release URL points to the GitHub releases', () {
       final options = LiteRtBuildOptions(
         buildMode: LiteRtBuildMode.fetch,
         releaseBaseUrl: LiteRtBuildOptions.parseReleaseBaseUrl(
@@ -343,14 +353,14 @@ void main() {
         ),
       );
       final uri = options.artifactUri(
-        manifest.version,
-        'linux_x86_64/libLiteRt.so',
+        'binaries-2.4.1-20261207-0123456789ab',
+        LiteRtTarget.linuxX64.artifactPath,
       );
       expect(
         uri.toString(),
         equals(
-          'https://storage.googleapis.com/litert/binaries/'
-          '2.4.1/linux_x86_64/libLiteRt.so',
+          'https://github.com/mosuem/litert/releases/download/'
+          'binaries-2.4.1-20261207-0123456789ab/libLiteRt-linux-x64.so',
         ),
       );
     });
@@ -881,7 +891,7 @@ void main() {
             mainMethod: (args) => build_hook.runLiteRtBuildHook(
               args,
               fileHashesOverride: <String, String>{
-                'linux_x86_64/libLiteRt.so': '0' * 64,
+                'libLiteRt-linux-x64.so': '0' * 64,
               },
               versionOverride: testVersion,
             ),
@@ -890,7 +900,7 @@ void main() {
             userDefines: _userDefines(<String, Object?>{
               'releaseBaseUrl': 'http://127.0.0.1:${server.port}',
               'fileHashes': <String, String>{
-                'linux_x86_64/libLiteRt.so': untrustedHash,
+                'libLiteRt-linux-x64.so': untrustedHash,
               },
               'sha256': untrustedHash,
             }),
@@ -900,7 +910,7 @@ void main() {
         );
         expect(
           requestedPaths,
-          equals(<String>['/$testVersion/linux_x86_64/libLiteRt.so']),
+          equals(<String>['/$testVersion/libLiteRt-linux-x64.so']),
         );
 
         // 2. Test real build_hook.main directly against pinned hashes.dart.
@@ -912,63 +922,13 @@ void main() {
             userDefines: _userDefines(<String, Object?>{
               'releaseBaseUrl': 'http://127.0.0.1:${server.port}',
               'fileHashes': <String, String>{
-                'linux_x86_64/libLiteRt.so': untrustedHash,
+                'libLiteRt-linux-x64.so': untrustedHash,
               },
               'sha256': untrustedHash,
             }),
             check: (_, _) {},
           ),
           throwsA(isA<ArtifactHashMismatchException>()),
-        );
-      },
-    );
-
-    test(
-      'macos-x64 and ios-x64-sim throw clear UnsupportedError in fetch mode',
-      () async {
-        await expectLater(
-          () => testCodeBuildHook(
-            mainMethod: build_hook.main,
-            targetOS: OS.macOS,
-            targetArchitecture: Architecture.x64,
-            userDefines: _userDefines(<String, Object?>{'buildMode': 'fetch'}),
-            check: (_, _) {},
-          ),
-          throwsA(
-            isA<UnsupportedError>().having(
-              (e) => e.message,
-              'message',
-              allOf(
-                contains('macos-x64'),
-                contains('Google Cloud Storage'),
-                contains('local'),
-                contains('system'),
-              ),
-            ),
-          ),
-        );
-
-        await expectLater(
-          () => testCodeBuildHook(
-            mainMethod: build_hook.main,
-            targetOS: OS.iOS,
-            targetArchitecture: Architecture.x64,
-            targetIOSSdk: IOSSdk.iPhoneSimulator,
-            userDefines: _userDefines(<String, Object?>{'buildMode': 'fetch'}),
-            check: (_, _) {},
-          ),
-          throwsA(
-            isA<UnsupportedError>().having(
-              (e) => e.message,
-              'message',
-              allOf(
-                contains('ios-x64-sim'),
-                contains('Google Cloud Storage'),
-                contains('local'),
-                contains('system'),
-              ),
-            ),
-          ),
         );
       },
     );
@@ -1089,7 +1049,7 @@ void main() {
     });
   });
 
-  group('End-to-end fetch mode across all 10 prebuilt targets & redirects', () {
+  group('End-to-end fetch mode across all 13 prebuilt targets & redirects', () {
     const testVersion = '2.4.1-test';
     late HttpServer server;
     late Map<String, Uint8List> payloads;
@@ -1102,7 +1062,7 @@ void main() {
       requestedPaths = <String>[];
 
       for (final target in prebuiltLiteRtTargets) {
-        final artifactPath = target.artifactPath!;
+        final artifactPath = target.artifactPath;
         final bytes = syntheticBinaryPayload(target, 'litert');
         payloads[artifactPath] = bytes;
         testHashes[artifactPath] = sha256.convert(bytes).toString();
@@ -1150,7 +1110,7 @@ void main() {
     for (final target in prebuiltLiteRtTargets) {
       test('fetch + verify succeeds for ${target.targetKey}', () async {
         requestedPaths.clear();
-        final artifactPath = target.artifactPath!;
+        final artifactPath = target.artifactPath;
         await testCodeBuildHook(
           mainMethod: (args) => build_hook.runLiteRtBuildHook(
             args,
@@ -1208,8 +1168,8 @@ void main() {
           expect(
             requestedPaths,
             equals(<String>[
-              '/redirect/$testVersion/linux_x86_64/libLiteRt.so',
-              '/cdn/linux_x86_64/libLiteRt.so',
+              '/redirect/$testVersion/libLiteRt-linux-x64.so',
+              '/cdn/libLiteRt-linux-x64.so',
             ]),
           );
           expect(output.assets.code, hasLength(1));
@@ -1532,7 +1492,7 @@ void main() {
       'end-to-end 3-invocation hook run shares cache (0 GETs on run 2) and recovers corrupt cache',
       () async {
         const target = LiteRtTarget.linuxX64;
-        final artifactPath = target.artifactPath!;
+        final artifactPath = target.artifactPath;
         final libBytes = syntheticBinaryPayload(target, 'e2e-litert');
         final hashes = <String, String>{
           artifactPath: sha256.convert(libBytes).toString(),
@@ -1723,7 +1683,7 @@ void main() {
         final payloadByPath = <String, Uint8List>{};
 
         for (final target in prebuiltLiteRtTargets) {
-          final artifactPath = target.artifactPath!;
+          final artifactPath = target.artifactPath;
           final bytes = syntheticBinaryPayload(target, 'regen-litert');
           payloadByPath[artifactPath] = bytes;
           expectedHashes[artifactPath] = sha256.convert(bytes).toString();
@@ -1810,7 +1770,7 @@ void main() {
         );
         expect(await File(httpOutputPath).readAsString(), equals(dirGenerated));
 
-        // 3. Test incomplete directory (9/10 files) refuses to overwrite.
+        // 3. Test incomplete directory (one file missing) refuses to overwrite.
         await File(
           p.joinAll(<String>[
             artifactDir.path,

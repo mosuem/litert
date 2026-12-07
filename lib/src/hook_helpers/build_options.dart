@@ -6,14 +6,15 @@ import 'dart:io';
 import 'package:hooks/hooks.dart';
 import 'package:meta/meta.dart';
 
-/// Default Google Cloud Storage base URL for official prebuilt LiteRT binaries.
+/// Default base URL of the prebuilt LiteRT libraries, the GitHub releases of
+/// `mosuem/litert` built by `artifacts-build.yml`.
 const String defaultReleaseBaseUrl =
-    'https://storage.googleapis.com/litert/binaries';
+    'https://github.com/mosuem/litert/releases/download';
 
 /// Native library resolution mode for `package:litert`.
 enum LiteRtBuildMode {
-  /// Download prebuilt binaries from pinned Google Cloud Storage releases with
-  /// SHA-256 verification.
+  /// Download the prebuilt libraries of the pinned GitHub release with SHA-256
+  /// verification.
   fetch,
 
   /// Resolve a system-installed shared library dynamically at runtime.
@@ -227,7 +228,7 @@ $detail
 
 Configure `litert` build mode in your root pubspec.yaml:
 
-* fetch (default): Download prebuilt binaries from Google Cloud Storage with SHA-256 verification.
+* fetch (default): Download prebuilt libraries from GitHub releases with SHA-256 verification.
 ```yaml
 hooks:
   user_defines:

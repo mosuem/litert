@@ -10,7 +10,13 @@ name: Build and Release LiteRT Prebuilt Artifacts
 #   without releasing anything.
 # - When such a change lands on main (or on `workflow_dispatch` on main), the
 #   libraries are published as an immutable
-#   `binaries-<LiteRT version>-<date>-<commit>` pre-release.
+#   `binaries-<LiteRT version>-<date>-<commit>` pre-release, and the `pin`
+#   job opens a pull request that pins their SHA-256 hashes in
+#   lib/src/hook_helpers/hashes.dart.
+#
+# tool/check_prebuilt_binaries.sh (run by ci.yml) fails a non-`-wip` package
+# version whose pinned libraries were built from another LiteRT release, so
+# merge the pin pull request before releasing the package.
 #
 # The libraries are built with CMake, CPU only (XNNPACK), and export exactly
 # the C functions of the Dart bindings. See .github/scripts/build_litert.sh.
@@ -457,6 +463,9 @@ jobs:
     runs-on: ubuntu-24.04
     needs: [build-linux, build-apple, build-android, build-windows, dart-smoke]
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
       - name: Download all artifacts
         uses: actions/download-artifact@v4
         with:
@@ -510,6 +519,20 @@ jobs:
           echo "publish=${publish}" >> "$GITHUB_OUTPUT"
           echo "Release tag: ${tag} (publish: ${publish})"
 
+      - name: Setup Dart SDK for manifest verification
+        uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+
+      - name: Regenerate hashes.dart from the built artifacts
+        env:
+          RELEASE_TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          dart pub get
+          dart tool/regenerate_hashes.dart --dir release-assets \
+            --version "${RELEASE_TAG}" --output hashes.generated.dart
+          cat hashes.generated.dart
+
       # lib/src/hook_helpers/hashes.dart pins the assets by hash, so a
       # release's assets are never replaced. Delete a failed release to
       # rebuild a commit.
@@ -554,3 +577,98 @@ jobs:
             echo "::error::A native build failed or was cancelled."
             exit 1
           fi
+
+  # Pins the hashes of the new release in hashes.dart, like the `pin` job of
+  # package:boring's boring_binaries.yaml. Re-hashes the published assets
+  # (not the workflow artifacts), so the pin matches what `fetch` downloads.
+  # Pull requests opened with the default GITHUB_TOKEN don't trigger CI; set
+  # the PR_TOKEN secret (see upstream-update.yml) so that they do.
+  pin:
+    name: Open the pull request that pins the binaries
+    needs: release
+    if: needs.release.outputs.publish == 'true' && github.repository == 'mosuem/litert'
+    runs-on: ubuntu-24.04
+    env:
+      HAS_PR_TOKEN: ${{ secrets.PR_TOKEN != '' }}
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+
+      - name: Pin the hashes
+        env:
+          TAG: ${{ needs.release.outputs.tag }}
+        run: |
+          dart pub get
+          dart tool/regenerate_hashes.dart --version "${TAG}"
+          dart format lib/src/hook_helpers/hashes.dart
+
+      # hashes.dart is published with the package, so the pin needs a changelog
+      # entry and a -wip version, like the upstream update.
+      - name: Update changelog
+        env:
+          TAG: ${{ needs.release.outputs.tag }}
+        run: >-
+          dart tool/update_changelog.dart
+          --replace-pattern '^Use the prebuilt libraries of '
+          --entry "Use the prebuilt libraries of \`${TAG}\`."
+
+      - name: Create pull request
+        id: create-pr
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.PR_TOKEN || github.token }}
+          base: main
+          add-paths: |
+            lib/src/hook_helpers/hashes.dart
+            CHANGELOG.md
+            pubspec.yaml
+          commit-message: Pin the prebuilt binaries of ${{ needs.release.outputs.tag }}
+          branch: pin-binaries-${{ needs.release.outputs.tag }}
+          title: Pin the prebuilt binaries of ${{ needs.release.outputs.tag }}
+          body: >-
+            Pins the SHA-256 hashes of the prebuilt libraries of
+            [`${{ needs.release.outputs.tag }}`](${{ github.server_url }}/${{ github.repository }}/releases/tag/${{ needs.release.outputs.tag }}),
+            built from ${{ github.sha }} by
+            [this run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})
+            of `artifacts-build.yml`. The hashes were computed from the
+            published release assets.
+          labels: dependencies
+          delete-branch: true
+
+      # Merges the pull request once the required checks pass. Needs PR_TOKEN:
+      # merges with the default GITHUB_TOKEN do not trigger the workflows on
+      # main that release the package.
+      - name: Enable auto-merge
+        if: steps.create-pr.outputs.pull-request-number != '' && env.HAS_PR_TOKEN == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.PR_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ steps.create-pr.outputs.pull-request-number }}
+        run: gh pr merge "$PR" --auto --squash --delete-branch
+
+      # Each run supersedes earlier pin pull requests, so close them instead of
+      # leaving them for someone to clean up.
+      - name: Close superseded pull requests
+        if: steps.create-pr.outputs.pull-request-number != ''
+        env:
+          GH_TOKEN: ${{ secrets.PR_TOKEN || github.token }}
+          GH_REPO: ${{ github.repository }}
+          NEW_PR: ${{ steps.create-pr.outputs.pull-request-number }}
+          BRANCH_PREFIX: pin-binaries-
+        run: |
+          gh pr list --state open --limit 100 --json number,headRefName |
+            jq -r --arg prefix "$BRANCH_PREFIX" --argjson new "$NEW_PR" \
+              '.[] | select(.headRefName | startswith($prefix))
+                   | select(.number != $new) | .number' |
+            while read -r pr; do
+              gh pr close "$pr" --delete-branch --comment "Superseded by #$NEW_PR."
+            done

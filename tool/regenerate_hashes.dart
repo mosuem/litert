@@ -196,7 +196,7 @@ String _renderHashesFile({
       'TO UPDATE, RUN',
     )
     ..writeln('//')
-    ..writeln('//    dart run tool/regenerate_hashes.dart --version <version>')
+    ..writeln('//    dart run tool/regenerate_hashes.dart --version <tag>')
     ..writeln('//')
     ..writeln()
     ..writeln("const String version = '$escapedVersion';")
@@ -327,10 +327,13 @@ _CliArgs _parseArgs(List<String> args) {
 
 void _printUsage([IOSink? sink]) {
   (sink ?? stdout).writeln('''
-Usage: dart run tool/regenerate_hashes.dart --version <version> [options]
+Usage: dart run tool/regenerate_hashes.dart --version <tag> [options]
+
+Pins the prebuilt libraries of a `binaries-*` GitHub release of mosuem/litert,
+as published by artifacts-build.yml.
 
 Options:
-  --version <version>  LiteRT release version (also accepted as positional arg).
+  --version <tag>      Release tag (also accepted as positional arg).
   --dir <local_dir>    Compute hashes from local artifact files instead of HTTP.
   --base-url <url>     Custom download base URL (default: $defaultReleaseBaseUrl).
   --output <path>      Output Dart file (default: $_defaultOutputPath).

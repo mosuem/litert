@@ -1,14 +1,10 @@
 #!/usr/bin/env bash
-# Updates the LiteRT release pinned in lib/src/hook_helpers/hashes.dart to the
-# latest GitHub release of google-ai-edge/LiteRT, or to the given version, by
-# running tool/regenerate_hashes.dart.
+# Updates the LiteRT release that artifacts-build.yml builds to the latest
+# GitHub release of google-ai-edge/LiteRT, or to the given version, by
+# setting LITERT_VERSION and LITERT_COMMIT in the workflow.
 #
 # Only `v<major>.<minor>.<patch>` releases count. Other releases of the
 # repository, such as `litert-quantizer-*`, and pre-releases are ignored.
-#
-# The prebuilt libraries are downloaded from the official LiteRT bucket, which
-# can lag behind the GitHub release. If they are not all there yet, nothing is
-# changed and the next run tries again.
 #
 # Usage: bump_litert.sh [<version>]
 #
@@ -17,7 +13,7 @@
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
-hashes=lib/src/hook_helpers/hashes.dart
+workflow=.github/workflows/artifacts-build.yml
 
 output() {
   echo "$1=$2"
@@ -26,9 +22,9 @@ output() {
   fi
 }
 
-current="$(sed -nE "s/^const String version = '([^']+)';$/\1/p" "$hashes")"
+current="$(sed -nE "s/^  LITERT_VERSION: '([^']+)'$/\1/p" "$workflow")"
 if [[ -z "$current" ]]; then
-  echo "Could not find the pinned version in $hashes" >&2
+  echo "Could not find LITERT_VERSION in $workflow" >&2
   exit 1
 fi
 
@@ -58,17 +54,20 @@ if [[ "$newest" != "$version" && "${ALLOW_DOWNGRADE:-0}" != 1 ]]; then
   exit 1
 fi
 
-# Exits with 1 (and leaves hashes.dart alone) if an artifact is missing.
-status=0
-dart run tool/regenerate_hashes.dart --version "$version" || status=$?
-if [[ "$status" == 1 ]]; then
-  echo "::warning::The prebuilt libraries of LiteRT $version are not all published yet, trying again on the next run."
-  output changed false
-  exit 0
-elif [[ "$status" != 0 ]]; then
-  exit "$status"
+# The commit of the tag, peeled if it is an annotated tag.
+commit="$(git ls-remote https://github.com/google-ai-edge/LiteRT.git \
+  "refs/tags/v${version}" "refs/tags/v${version}^{}" | awk '{print $1}' | tail -n1)"
+if [[ ! "$commit" =~ ^[0-9a-f]{40}$ ]]; then
+  echo "Could not find the commit of v${version}." >&2
+  exit 1
 fi
-grep -qxF "const String version = '${version}';" "$hashes"
 
-echo "Updated LiteRT from $current to $version."
+sed -i -E \
+  -e "s/^  LITERT_VERSION: '[^']+'$/  LITERT_VERSION: '${version}'/" \
+  -e "s/^  LITERT_COMMIT: '[^']+'$/  LITERT_COMMIT: '${commit}'/" \
+  "$workflow"
+grep -qxF "  LITERT_VERSION: '${version}'" "$workflow"
+grep -qxF "  LITERT_COMMIT: '${commit}'" "$workflow"
+
+echo "Updated LiteRT from $current to $version ($commit)."
 output changed true

@@ -22,25 +22,29 @@ final class LiteRtTarget {
   /// Target iOS SDK when [os] is [OS.iOS], otherwise `null`.
   final IOSSdk? iosSdk;
 
-  /// Relative artifact path under `<baseUrl>/<version>/` on Google Cloud
-  /// Storage (e.g. `linux_x86_64/libLiteRt.so`), or `null` when upstream
-  /// LiteRT does not publish a prebuilt binary for this target.
-  final String? artifactPath;
-
   /// Canonical OS-native dynamic library filename for this target.
   final String canonicalName;
+
+  /// Path of the official prebuilt library of this target in the LiteRT
+  /// Google Cloud Storage bucket (e.g. `linux_x86_64/libLiteRt.so`), or
+  /// `null` if there is none.
+  ///
+  /// `buildMode: local` also looks for this path in `localPath`.
+  final String? upstreamArtifactPath;
 
   const LiteRtTarget._({
     required this.targetKey,
     required this.os,
     required this.architecture,
-    required this.artifactPath,
     required this.canonicalName,
+    this.upstreamArtifactPath,
     this.iosSdk,
   });
 
-  /// Whether upstream LiteRT publishes a prebuilt binary for this target.
-  bool get hasPrebuilt => artifactPath != null;
+  /// File name of the prebuilt library of this target in the GitHub releases
+  /// of `mosuem/litert` (e.g. `libLiteRt-linux-x64.so`).
+  String get artifactPath =>
+      'libLiteRt-$targetKey.${canonicalName.split('.').last}';
 
   /// Default dynamic library name used in `system` build mode.
   String get defaultSystemLibrary => canonicalName;
@@ -50,8 +54,8 @@ final class LiteRtTarget {
     targetKey: 'linux-x64',
     os: OS.linux,
     architecture: Architecture.x64,
-    artifactPath: 'linux_x86_64/libLiteRt.so',
     canonicalName: 'libLiteRt.so',
+    upstreamArtifactPath: 'linux_x86_64/libLiteRt.so',
   );
 
   /// Linux AArch64 target.
@@ -59,8 +63,8 @@ final class LiteRtTarget {
     targetKey: 'linux-arm64',
     os: OS.linux,
     architecture: Architecture.arm64,
-    artifactPath: 'linux_arm64/libLiteRt.so',
     canonicalName: 'libLiteRt.so',
+    upstreamArtifactPath: 'linux_arm64/libLiteRt.so',
   );
 
   /// macOS Apple Silicon (ARM64) target.
@@ -68,17 +72,15 @@ final class LiteRtTarget {
     targetKey: 'macos-arm64',
     os: OS.macOS,
     architecture: Architecture.arm64,
-    artifactPath: 'macos_arm64/libLiteRt.dylib',
     canonicalName: 'libLiteRt.dylib',
+    upstreamArtifactPath: 'macos_arm64/libLiteRt.dylib',
   );
 
-  /// macOS Intel (x64) target (supported in `local` and `system` modes only;
-  /// no upstream prebuilt binary is published on GCS).
+  /// macOS Intel (x64) target.
   static const LiteRtTarget macosX64 = LiteRtTarget._(
     targetKey: 'macos-x64',
     os: OS.macOS,
     architecture: Architecture.x64,
-    artifactPath: null,
     canonicalName: 'libLiteRt.dylib',
   );
 
@@ -87,8 +89,8 @@ final class LiteRtTarget {
     targetKey: 'windows-x64',
     os: OS.windows,
     architecture: Architecture.x64,
-    artifactPath: 'windows_x86_64/libLiteRt.dll',
     canonicalName: 'libLiteRt.dll',
+    upstreamArtifactPath: 'windows_x86_64/libLiteRt.dll',
   );
 
   /// Windows ARM64 target.
@@ -96,8 +98,8 @@ final class LiteRtTarget {
     targetKey: 'windows-arm64',
     os: OS.windows,
     architecture: Architecture.arm64,
-    artifactPath: 'windows_arm64/libLiteRt.dll',
     canonicalName: 'libLiteRt.dll',
+    upstreamArtifactPath: 'windows_arm64/libLiteRt.dll',
   );
 
   /// Android ARM64 (arm64-v8a) target.
@@ -105,8 +107,8 @@ final class LiteRtTarget {
     targetKey: 'android-arm64',
     os: OS.android,
     architecture: Architecture.arm64,
-    artifactPath: 'android_arm64/libLiteRt.so',
     canonicalName: 'libLiteRt.so',
+    upstreamArtifactPath: 'android_arm64/libLiteRt.so',
   );
 
   /// Android 32-bit ARM (armeabi-v7a) target.
@@ -114,8 +116,8 @@ final class LiteRtTarget {
     targetKey: 'android-arm',
     os: OS.android,
     architecture: Architecture.arm,
-    artifactPath: 'android_arm32/libLiteRt.so',
     canonicalName: 'libLiteRt.so',
+    upstreamArtifactPath: 'android_arm32/libLiteRt.so',
   );
 
   /// Android x86_64 target.
@@ -123,7 +125,15 @@ final class LiteRtTarget {
     targetKey: 'android-x64',
     os: OS.android,
     architecture: Architecture.x64,
-    artifactPath: 'android_x86_64/libLiteRt.so',
+    canonicalName: 'libLiteRt.so',
+    upstreamArtifactPath: 'android_x86_64/libLiteRt.so',
+  );
+
+  /// Android RISC-V 64 target (Android 15 and later).
+  static const LiteRtTarget androidRiscv64 = LiteRtTarget._(
+    targetKey: 'android-riscv64',
+    os: OS.android,
+    architecture: Architecture.riscv64,
     canonicalName: 'libLiteRt.so',
   );
 
@@ -133,8 +143,8 @@ final class LiteRtTarget {
     os: OS.iOS,
     architecture: Architecture.arm64,
     iosSdk: IOSSdk.iPhoneOS,
-    artifactPath: 'ios_arm64/libLiteRt.dylib',
     canonicalName: 'libLiteRt.dylib',
+    upstreamArtifactPath: 'ios_arm64/libLiteRt.dylib',
   );
 
   /// iOS Simulator ARM64 target.
@@ -143,31 +153,28 @@ final class LiteRtTarget {
     os: OS.iOS,
     architecture: Architecture.arm64,
     iosSdk: IOSSdk.iPhoneSimulator,
-    artifactPath: 'ios_sim_arm64/libLiteRt.dylib',
     canonicalName: 'libLiteRt.dylib',
+    upstreamArtifactPath: 'ios_sim_arm64/libLiteRt.dylib',
   );
 
-  /// iOS Simulator x64 target (supported in `local` and `system` modes only;
-  /// no upstream prebuilt binary is published on GCS).
+  /// iOS Simulator x64 target.
   static const LiteRtTarget iosX64Sim = LiteRtTarget._(
     targetKey: 'ios-x64-sim',
     os: OS.iOS,
     architecture: Architecture.x64,
     iosSdk: IOSSdk.iPhoneSimulator,
-    artifactPath: null,
     canonicalName: 'libLiteRt.dylib',
   );
 
-  /// All 10 targets with upstream prebuilt binaries on Google Cloud Storage.
-  static const List<LiteRtTarget> prebuiltTargets = prebuiltLiteRtTargets;
-
-  /// All 12 supported targets (including `macos-x64` and `ios-x64-sim`, which
-  /// require `buildMode: local` or `buildMode: system`).
+  /// All supported targets, which all have prebuilt libraries.
   static const List<LiteRtTarget> allTargets = supportedLiteRtTargets;
 
-  /// All 10 sorted upstream prebuilt artifact paths.
+  /// All targets with prebuilt libraries, which are all supported targets.
+  static const List<LiteRtTarget> prebuiltTargets = prebuiltLiteRtTargets;
+
+  /// All sorted prebuilt artifact file names.
   static final List<String> allArtifactPaths = List<String>.unmodifiable(
-    <String>[for (final target in prebuiltLiteRtTargets) target.artifactPath!]
+    <String>[for (final target in supportedLiteRtTargets) target.artifactPath]
       ..sort(),
   );
 
@@ -197,6 +204,7 @@ final class LiteRtTarget {
       (OS.android, Architecture.arm64) => androidArm64,
       (OS.android, Architecture.arm) => androidArm,
       (OS.android, Architecture.x64) => androidX64,
+      (OS.android, Architecture.riscv64) => androidRiscv64,
       _ => null,
     };
   }
@@ -218,7 +226,7 @@ final class LiteRtTarget {
         'Unsupported iOS target: architecture=${arch.name}, '
         'sdk=${sdk.type}. Supported iOS targets are: '
         'ios-arm64 (iphoneos), ios-arm64-sim (iphonesimulator), '
-        'and ios-x64-sim (iphonesimulator, local/system only).',
+        'and ios-x64-sim (iphonesimulator).',
       );
     }
 
@@ -233,21 +241,7 @@ final class LiteRtTarget {
   String toString() => 'LiteRtTarget($targetKey)';
 }
 
-/// Complete list of all 10 upstream prebuilt LiteRT targets on GCS.
-const List<LiteRtTarget> prebuiltLiteRtTargets = <LiteRtTarget>[
-  LiteRtTarget.linuxX64,
-  LiteRtTarget.linuxArm64,
-  LiteRtTarget.macosArm64,
-  LiteRtTarget.windowsX64,
-  LiteRtTarget.windowsArm64,
-  LiteRtTarget.androidArm64,
-  LiteRtTarget.androidArm,
-  LiteRtTarget.androidX64,
-  LiteRtTarget.iosArm64,
-  LiteRtTarget.iosArm64Sim,
-];
-
-/// Complete list of all 12 supported LiteRT targets.
+/// All supported LiteRT targets, which all have prebuilt libraries.
 const List<LiteRtTarget> supportedLiteRtTargets = <LiteRtTarget>[
   LiteRtTarget.linuxX64,
   LiteRtTarget.linuxArm64,
@@ -258,10 +252,14 @@ const List<LiteRtTarget> supportedLiteRtTargets = <LiteRtTarget>[
   LiteRtTarget.androidArm64,
   LiteRtTarget.androidArm,
   LiteRtTarget.androidX64,
+  LiteRtTarget.androidRiscv64,
   LiteRtTarget.iosArm64,
   LiteRtTarget.iosArm64Sim,
   LiteRtTarget.iosX64Sim,
 ];
 
-/// Sorted list of all 10 expected prebuilt LiteRT artifact paths.
+/// All targets with prebuilt libraries, which are all supported targets.
+const List<LiteRtTarget> prebuiltLiteRtTargets = supportedLiteRtTargets;
+
+/// Sorted list of all prebuilt artifact file names.
 final List<String> allArtifactPaths = LiteRtTarget.allArtifactPaths;
