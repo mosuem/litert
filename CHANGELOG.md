@@ -1,6 +1,8 @@
 ## 0.1.3-wip
 
 - Move `path` to `dev_dependencies`, as only the tests and tools use it.
+- Copy the documentation comments of the LiteRT C headers into the generated
+  bindings in `package:litert/ffi.dart`.
 
 ## 0.1.2
 

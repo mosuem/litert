@@ -10,6 +10,7 @@ library;
 
 import 'dart:ffi' as ffi;
 
+/// Adds a custom op kernel to the given options.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtOptions,
@@ -27,6 +28,10 @@ external int LiteRtAddCustomOpKernelOption(
   ffi.Pointer<ffi.Void> custom_op_kernel_user_data,
 );
 
+/// Add options to the existing environment. When overwrite is true, the options
+/// will overwrite all existing options with the same tags. When overwrite is
+/// false, an error will be returned if the option already exists in the
+/// environment.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtEnvironment,
@@ -42,6 +47,11 @@ external int LiteRtAddEnvironmentOptions(
   bool overwrite,
 );
 
+/// Adds an external tensor binding to the given options.
+///
+/// Note: `data` is owned by the caller and must outlive the lifetime of the
+/// CompiledModel.
+/// `size_bytes` must match the tensor's expected size.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtOptions,
@@ -59,6 +69,9 @@ external int LiteRtAddExternalTensorBinding(
   int size_bytes,
 );
 
+/// Add metadata to the model. LiteRtModel copies key and metadata internally. It
+/// doesn't take ownership of the key and metadata, so users can free them after
+/// this API call.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtModel,
@@ -74,12 +87,20 @@ external int LiteRtAddModelMetadata(
   int metadata_buffer_size,
 );
 
+/// Adds compilation options for a specific accelerator to the accelerator
+/// compilation option list.
+///
+/// Note: Multiple accelerator options may be added to the options object.
+///
+/// Note: `accelerator_compilation_options`'s ownership is transferred to
+/// `options`.
 @ffi.Native<ffi.UnsignedInt Function(LiteRtOptions, LiteRtOpaqueOptions)>()
 external int LiteRtAddOpaqueOptions(
   LiteRtOptions options,
   LiteRtOpaqueOptions opaque_options,
 );
 
+/// Append a new metric to the metrics object.
 @ffi.Native<
   ffi.UnsignedInt Function(LiteRtMetrics, ffi.Pointer<LiteRtMetric>)
 >()
@@ -88,6 +109,10 @@ external int LiteRtAppendMetric(
   ffi.Pointer<LiteRtMetric> metric,
 );
 
+/// Appends `next_options` to the list ponted by `options` and takes ownership of
+/// the appended object. While parameter `options` must be non-null, `*options`
+/// may however be null, in which case this call is equivalent to `*options =
+/// appended_options`.
 @ffi.Native<
   ffi.UnsignedInt Function(
     ffi.Pointer<LiteRtOpaqueOptions>,
@@ -434,6 +459,10 @@ external int LiteRtBuilderBuildOneHotOpOption(
   ffi.Pointer<ffi.Int32> axis,
 );
 
+/// Creates a new OP within the graph being rewritten.
+/// This function takes the OP code, input tensors, and output tensors
+/// to construct a new op in the graph.
+/// The new op is created within the context of the provided builder.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtBuilder,
@@ -599,6 +628,9 @@ external int LiteRtBuilderBuildSplitOpOption(
   ffi.Pointer<ffi.Int32> num_splits,
 );
 
+/// Build option APIs for LiteRt SplitV op.
+/// Options:
+/// - num_splits : int32_t
 @ffi.Native<
   ffi.UnsignedInt Function(LiteRtBuilder, LiteRtOp, ffi.Pointer<ffi.Int32>)
 >()
@@ -664,6 +696,11 @@ external int LiteRtBuilderBuildSumOpOption(
   ffi.Pointer<ffi.Bool> keepdims,
 );
 
+/// Creates a new tensor within the graph being rewritten.
+/// This function allows specifying all properties of the tensor, including its
+/// type, shape (ranked or unranked), weight data, quantization parameters, and
+/// name. The new tensor is created within the context of the provided
+/// builder.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtBuilder,
@@ -727,6 +764,8 @@ external int LiteRtBuilderBuildUnpackOpOption(
   ffi.Pointer<ffi.Int32> num,
 );
 
+/// Builds weights for a tensor. Builder will take the ownership of the data,
+/// the built weights will be owned by the tensor before calling ApplyChanges().
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtBuilder,
@@ -744,18 +783,38 @@ external int LiteRtBuilderBuildWeights(
   ffi.Pointer<LiteRtWeights> new_weights,
 );
 
+/// Removes an existing OP from the graph being rewritten.
+/// This function is performed transactionally within the builder context.
 @ffi.Native<ffi.UnsignedInt Function(LiteRtBuilder, LiteRtOp)>()
 external int LiteRtBuilderEraseOp(LiteRtBuilder builder, LiteRtOp op_to_erase);
 
+/// Clear a tensor buffer possibly asynchronously.
+///
+/// It may return immediately after scheduling a clear operation though it
+/// guarantees that Read() will return data cleared, i.e. all zeros.
+/// It may return kLiteRtStatusErrorUnsupported if the underlying buffer type
+/// does not support efficient clearing. In that case, the client should be able
+/// to clear the buffer by writing all zeros with Write() which clears the buffer
+/// synchronously.
 @ffi.Native<ffi.UnsignedInt Function(LiteRtTensorBuffer)>()
 external int LiteRtClearTensorBuffer(LiteRtTensorBuffer buffer);
 
+/// Remove any event that may have been previously attached to the given tensor
+/// buffer and deallocate such event.
 @ffi.Native<ffi.UnsignedInt Function(LiteRtTensorBuffer)>()
 external int LiteRtClearTensorBufferEvent(LiteRtTensorBuffer tensor_buffer);
 
+/// Clears all errors (only available with buffer error reporter mode).
 @ffi.Native<ffi.UnsignedInt Function(LiteRtCompiledModel)>()
 external int LiteRtCompiledModelClearErrors(LiteRtCompiledModel compiled_model);
 
+/// Returns an opaque handle to delegation metrics (total node count and
+/// per-accelerator delegated node counts and partition counts) for the compiled
+/// model.
+///
+/// Note: CompiledModel owns the returned delegation_metrics handle, any
+/// accelerator metrics handles obtained from it, and their accelerator name
+/// strings. They are only valid during the compiled_model's lifetime.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtCompiledModelConst,
@@ -767,6 +826,21 @@ external int LiteRtCompiledModelGetDelegationMetrics(
   ffi.Pointer<LiteRtDelegationMetricsConst> delegation_metrics,
 );
 
+/// Gets a dispatch annotation from the compiled model.
+///
+/// Parameters:
+/// - compiled_model: the target `LiteRtCompiledModel` object.
+/// - signature_index: the index of the signature (zero-based).
+/// - key: the annotation key to look up (must not be null).
+/// - value: pointer to store the annotation value (will be set to null if key
+/// not found).
+///
+/// Returns:
+/// - kLiteRtStatusOk if successful (even if key not found).
+/// - kLiteRtStatusErrorInvalidArgument if inputs are invalid.
+///
+/// Note: The returned value pointer is owned by the compiled model and should
+/// not be freed or outlive the compiled model.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtCompiledModel,
@@ -782,6 +856,9 @@ external int LiteRtCompiledModelGetDispatchAnnotation(
   ffi.Pointer<ffi.Pointer<ffi.Char>> value,
 );
 
+/// Gets all error messages as a single string (only available with buffer error
+/// reporter mode). The caller is responsible for freeing the returned
+/// `error_messages` buffer using `free`.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtCompiledModel,
@@ -793,6 +870,7 @@ external int LiteRtCompiledModelGetErrorMessages(
   ffi.Pointer<ffi.Pointer<ffi.Char>> error_messages,
 );
 
+/// Gets the profiler for the model. CompiledModel owns the profiler.
 @ffi.Native<
   ffi.UnsignedInt Function(LiteRtCompiledModel, ffi.Pointer<LiteRtProfiler>)
 >()
@@ -801,6 +879,9 @@ external int LiteRtCompiledModelGetProfiler(
   ffi.Pointer<LiteRtProfiler> profiler,
 );
 
+/// Returns true if the model is fully accelerated for all the selected HW
+/// accelerator(s). For example, if both GPU and NPU are selected and the model
+/// is only delegated to GPU, this method will still return true.
 @ffi.Native<
   ffi.UnsignedInt Function(LiteRtCompiledModel, ffi.Pointer<ffi.Bool>)
 >()
@@ -809,6 +890,8 @@ external int LiteRtCompiledModelIsFullyAccelerated(
   ffi.Pointer<ffi.Bool> fully_accelerated,
 );
 
+/// Returns true if the model is fully accelerated on non-CPU accelerators
+/// (e.g. 100% delegated on GPU or NPU with zero CPU execution).
 @ffi.Native<
   ffi.UnsignedInt Function(LiteRtCompiledModel, ffi.Pointer<ffi.Bool>)
 >()
@@ -817,12 +900,36 @@ external int LiteRtCompiledModelIsNonCpuFullyAccelerated(
   ffi.Pointer<ffi.Bool> non_cpu_fully_accelerated,
 );
 
+/// Registers a tensor buffer with the NPU (Dispatch API) of the compiled model
+/// right away, so that runs reuse the registration whichever tensors the buffer
+/// is bound to. Registrations are counted. Other accelerators ignore them, and
+/// a buffer that the NPU fails to register is registered when it is bound
+/// instead. Thread safety: this function must not be called concurrently with
+/// other functions on the same `compiled_model` (such as
+/// `LiteRtRunCompiledModel` or `LiteRtRunCompiledModelAsync`).
+///
+/// Parameters:
+/// - compiled_model: the target `LiteRtCompiledModel` object.
+/// - tensor_buffer: the tensor buffer to register.
+///
+/// Returns:
+/// - kLiteRtStatusOk if successful.
+/// - kLiteRtStatusErrorInvalidArgument if inputs are invalid.
 @ffi.Native<ffi.UnsignedInt Function(LiteRtCompiledModel, LiteRtTensorBuffer)>()
 external int LiteRtCompiledModelRegisterTensorBuffer(
   LiteRtCompiledModel compiled_model,
   LiteRtTensorBuffer tensor_buffer,
 );
 
+/// Removes a dispatch annotation from the compiled model.
+///
+/// Parameters:
+/// - compiled_model: the target `LiteRtCompiledModel` object.
+/// - key: the annotation key to remove (must not be null).
+///
+/// Returns:
+/// - kLiteRtStatusOk if successful (even if key not found).
+/// - kLiteRtStatusErrorInvalidArgument if inputs are invalid.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtCompiledModel,
@@ -836,6 +943,8 @@ external int LiteRtCompiledModelRemoveDispatchAnnotation(
   ffi.Pointer<ffi.Char> key,
 );
 
+/// Reports an error to the compiled model's error reporter.
+/// Note: This function accepts printf-style format strings.
 @ffi.Native<
   ffi.UnsignedInt Function(LiteRtCompiledModel, ffi.Pointer<ffi.Char>)
 >()
@@ -844,6 +953,30 @@ external int LiteRtCompiledModelReportError(
   ffi.Pointer<ffi.Char> format,
 );
 
+/// Resizes the specified input tensor to support dynamic shapes.
+///
+/// This function allows resizing input tensors at runtime, similar to TFLite's
+/// ResizeInputTensorStrict API. After calling this function, the compiled model
+/// will reallocate internal buffers as needed to accommodate the new tensor
+/// shape.
+///
+/// Parameters:
+/// - compiled_model: the target `LiteRtCompiledModel` object.
+/// - signature_index: the index of the signature in `LiteRtModel`.
+/// - input_index: the index of the input tensor in the signature (subgraph).
+/// - dims: A span containing the new dimensions for the input tensor.
+///
+/// Note: After resizing, the previously obtained buffer requirements may be
+/// invalidated. Callers should re-query buffer requirements if needed. After
+/// resizing, LiteRtGetCompiledModelAllOutputTensorLayouts can be used to get
+/// the new output tensor layouts.
+///
+/// Returns:
+/// - kLiteRtStatusOk: Success.
+/// - kLiteRtStatusErrorInvalidArgument: Invalid parameters.
+/// - kLiteRtStatusErrorRuntimeFailure: Failed to resize tensor.
+/// - kLiteRtStatusErrorUnimplemented: Dynamic shape is not supported for the
+/// given model or delegate.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtCompiledModel,
@@ -861,6 +994,12 @@ external int LiteRtCompiledModelResizeInputTensor(
   int dims_size,
 );
 
+/// Resizes the specified input tensor without requiring dynamic dimensions in
+/// the tensor signature. This mirrors TFLite's non-strict resize API and should
+/// be paired with LiteRtGetCompiledModelOutputTensorLayouts(...,
+/// /*update_allocation=*/true) to propagate shape changes to outputs.
+///
+/// Parameters are identical to LiteRtCompiledModelResizeInputTensor.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtCompiledModel,
@@ -878,6 +1017,22 @@ external int LiteRtCompiledModelResizeInputTensorNonStrict(
   int dims_size,
 );
 
+/// Sets a dispatch annotation on the compiled model. These annotations will be
+/// propagated to dispatch graphs when they are created during model execution.
+/// The annotations provide runtime hints and metadata that can be used by
+/// hardware accelerators for optimization.
+///
+/// Parameters:
+/// - compiled_model: the target `LiteRtCompiledModel` object.
+/// - signature_index: the index of the signature (zero-based).
+/// - key: the annotation key (must not be null).
+/// - value: the annotation value (must not be null).
+///
+/// Example annotations:
+/// - "priority": "high|medium|low" - execution priority hints
+/// - "memory_type": "shared|dedicated" - memory allocation preferences
+/// - "accelerator": "npu|gpu|dsp" - preferred hardware accelerator
+/// - "precision": "fp32|fp16|int8" - computation precision requirements
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtCompiledModel,
@@ -893,6 +1048,11 @@ external int LiteRtCompiledModelSetDispatchAnnotation(
   ffi.Pointer<ffi.Char> value,
 );
 
+/// Sets default scheduling information for all future requests on this compiled
+/// model.
+///
+/// This is the "set once per model" scenario. If `scheduling_info` is null, the
+/// compiled model resets to default scheduling behavior.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtCompiledModel,
@@ -904,24 +1064,49 @@ external int LiteRtCompiledModelSetSchedulingInfo(
   ffi.Pointer<LiteRtSchedulingInfo> scheduling_info,
 );
 
+/// Start collection of HW-specific metrics at a specific level of detail (>= 0).
 @ffi.Native<ffi.UnsignedInt Function(LiteRtCompiledModel, ffi.Int)>()
 external int LiteRtCompiledModelStartMetricsCollection(
   LiteRtCompiledModel compiled_model,
   int detail_level,
 );
 
+/// Stop collection of HW-specific metrics and report the collected metrics.
 @ffi.Native<ffi.UnsignedInt Function(LiteRtCompiledModel, LiteRtMetrics)>()
 external int LiteRtCompiledModelStopMetricsCollection(
   LiteRtCompiledModel compiled_model,
   LiteRtMetrics metrics,
 );
 
+/// Releases a registration made by LiteRtCompiledModelRegisterTensorBuffer().
+/// Once the buffer has been unregistered as many times as it was registered, it
+/// is unregistered from the NPU right away, or once it is no longer bound to an
+/// I/O tensor (from the latest run, until a subsequent run binds a different
+/// buffer to that tensor) nor in use by an in-flight asynchronous run started
+/// by `LiteRtRunCompiledModelAsync()`. Thread safety: this function must not be
+/// called concurrently with other functions on the same `compiled_model` (such
+/// as `LiteRtRunCompiledModel` or `LiteRtRunCompiledModelAsync`).
+///
+/// Parameters:
+/// - compiled_model: the target `LiteRtCompiledModel` object.
+/// - tensor_buffer: the tensor buffer to unregister.
+///
+/// Returns:
+/// - kLiteRtStatusOk if successful (even if the buffer is not registered).
+/// - kLiteRtStatusErrorInvalidArgument if inputs are invalid.
 @ffi.Native<ffi.UnsignedInt Function(LiteRtCompiledModel, LiteRtTensorBuffer)>()
 external int LiteRtCompiledModelUnregisterTensorBuffer(
   LiteRtCompiledModel compiled_model,
   LiteRtTensorBuffer tensor_buffer,
 );
 
+/// Creates a LiteRtCompiledModel from a LiteRtModel object. Parameter
+/// `compilation_options` is optional and can be null, and is owned by the
+/// caller.  The model is loaded into memory and the caller takes ownership of
+/// the returned object.
+///
+/// Caller owns the returned LiteRtCompiledModel. The owner is responsible for
+/// calling LiteRtDestroyCompiledModel() to release the object.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtEnvironment,
@@ -937,6 +1122,12 @@ external int LiteRtCreateCompiledModel(
   ffi.Pointer<LiteRtCompiledModel> compiled_model,
 );
 
+/// Create a LiteRT environment with options.
+/// Used to set the path of the compiler plugin library and dispatch library.
+/// Caller owns the returned LiteRtEnvironment. The owner is responsible for
+/// calling LiteRtDestroyEnvironment() to release the environment.
+///
+/// Note: options of kLiteRtEnvOptionTagOpenCl* shouldn't be set with this API.
 @ffi.Native<
   ffi.UnsignedInt Function(
     ffi.Int,
@@ -950,6 +1141,10 @@ external int LiteRtCreateEnvironment(
   ffi.Pointer<LiteRtEnvironment> environment,
 );
 
+/// Another LiteRtEvent creation API for OpenCL event.
+///
+/// Caller owns the returned LiteRtEvent. The owner is responsible for
+/// calling LiteRtDestroyEvent() to release the object.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtEnvironment,
@@ -963,6 +1158,11 @@ external int LiteRtCreateEventFromEglSyncFence(
   ffi.Pointer<LiteRtEvent> event,
 );
 
+/// Another LiteRtEvent creation API for OpenCL event.
+///
+/// Caller owns the returned LiteRtEvent (but not the cl_event). The owner is
+/// responsible for calling LiteRtDestroyEvent() to release the object (but not
+/// the underlying cl_event).
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtEnvironment,
@@ -976,6 +1176,12 @@ external int LiteRtCreateEventFromOpenClEvent(
   ffi.Pointer<LiteRtEvent> event,
 );
 
+/// Creates a LiteRtEvent from a sync fence fd.
+/// If owns_fd is true, the LiteRtEvent will own the fd and close it when
+/// destroyed.
+///
+/// Caller owns the returned LiteRtEvent. The owner is responsible for
+/// calling LiteRtDestroyEvent() to release the object.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtEnvironment,
@@ -991,6 +1197,10 @@ external int LiteRtCreateEventFromSyncFenceFd(
   ffi.Pointer<LiteRtEvent> event,
 );
 
+/// Creates a LiteRtEvent with the given type.
+///
+/// Caller owns the returned LiteRtEvent. The owner is responsible for
+/// calling LiteRtDestroyEvent() to release the object.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtEnvironment,
@@ -1004,6 +1214,10 @@ external int LiteRtCreateManagedEvent(
   ffi.Pointer<LiteRtEvent> event,
 );
 
+/// Create a managed TensorBuffer for a given size and type.
+///
+/// Caller owns the returned LiteRtTensorBuffer. The owner is responsible for
+/// calling LiteRtDestroyTensorBuffer() to release the object.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtEnvironment,
@@ -1021,6 +1235,11 @@ external int LiteRtCreateManagedTensorBuffer(
   ffi.Pointer<LiteRtTensorBuffer> buffer,
 );
 
+/// Create a managed TensorBuffer from buffer requirements.
+/// This function will use the alignment specified in the requirements.
+///
+/// Caller owns the returned LiteRtTensorBuffer. The owner is responsible for
+/// calling LiteRtDestroyTensorBuffer() to release the object.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtEnvironment,
@@ -1036,9 +1255,19 @@ external int LiteRtCreateManagedTensorBufferFromRequirements(
   ffi.Pointer<LiteRtTensorBuffer> buffer,
 );
 
+/// Create a metrics object. The caller is responsible for deallocating the
+/// returned metrics by calling `LiteRtDestroyMetrics`.
 @ffi.Native<ffi.UnsignedInt Function(ffi.Pointer<LiteRtMetrics>)>()
 external int LiteRtCreateMetrics(ffi.Pointer<LiteRtMetrics> metrics);
 
+/// Loading a model from an owned TFLite allocation.
+/// This is an internal experimetal API which is not available through
+/// libLiteRt.so. It's not part of the official LiteRT public C API.
+///
+/// This function takes ownership of the `allocation` object. The caller must
+/// not use or attempt to delete the `allocation` after calling this function.
+/// The allocation will be automatically freed by this function even in case
+/// of failure.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtEnvironment,
@@ -1052,6 +1281,8 @@ external int LiteRtCreateModelFromAllocation(
   ffi.Pointer<LiteRtModel> model,
 );
 
+/// The caller must ensure that the buffer remains valid for the lifetime of
+/// the model.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtEnvironment,
@@ -1067,6 +1298,8 @@ external int LiteRtCreateModelFromBuffer(
   ffi.Pointer<LiteRtModel> model,
 );
 
+/// Creates a model from the given file descriptor region. LiteRT duplicates the
+/// file descriptor internally; the caller retains ownership of `fd`.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtEnvironment,
@@ -1084,6 +1317,7 @@ external int LiteRtCreateModelFromFd(
   ffi.Pointer<LiteRtModel> model,
 );
 
+/// LiteRtModel
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtEnvironment,
@@ -1097,6 +1331,13 @@ external int LiteRtCreateModelFromFile(
   ffi.Pointer<LiteRtModel> model,
 );
 
+/// A linked list of type erased opaque options. List items
+/// include:
+///
+/// - a unique payload identifier field (string), used to distinguish payloads of
+/// different types;
+///
+/// - a payload field and associated payload destructor callback;
 @ffi.Native<
   ffi.UnsignedInt Function(
     ffi.Pointer<ffi.Char>,
@@ -1117,15 +1358,30 @@ external int LiteRtCreateOpaqueOptions(
   ffi.Pointer<LiteRtOpaqueOptions> options,
 );
 
+/// Creates a compilation option object.
 @ffi.Native<ffi.UnsignedInt Function(ffi.Pointer<LiteRtOptions>)>()
 external int LiteRtCreateOptions(ffi.Pointer<LiteRtOptions> options);
 
+/// Creates a compilation option object.
 @ffi.Native<ffi.UnsignedInt Function(ffi.Int, ffi.Pointer<LiteRtProfiler>)>()
 external int LiteRtCreateProfiler(
   int size,
   ffi.Pointer<LiteRtProfiler> profiler,
 );
 
+/// Create a tensor buffer from an existing AHardwareBuffer, with optional
+/// AHardwareBuffer deallocator (it can be NULL). An non-zero `buffer_offset` can
+/// be used to specify multiple tensor buffers sharing the same underlying AHWB,
+/// in which case the provided AHWB must be sufficiently large to accomodate for
+/// the allocation needed for all tensor buffers sharing it.
+///
+/// Caller owns the returned LiteRtTensorBuffer. The owner is responsible for
+/// calling LiteRtDestroyTensorBuffer() to release the object.
+/// If deallocator is NULL, the tensor buffer acquires its own reference to the
+/// AHardwareBuffer and releases it on destruction; the caller is still
+/// responsible for releasing its own reference.
+///
+/// @warning kLiteRtStatusErrorUnsupported is returned if AHWB is not supported.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtEnvironment,
@@ -1145,6 +1401,14 @@ external int LiteRtCreateTensorBufferFromAhwb(
   ffi.Pointer<LiteRtTensorBuffer> buffer,
 );
 
+/// Create a tensor buffer of a custom `buffer_type` (e.g.
+/// kLiteRtTensorBufferTypeOpenVINOTensorBuffer) from `handle`, using the
+/// import_func registered for that buffer type. `handle` is the custom handle
+/// of an existing buffer of that type, as returned by
+/// LiteRtGetTensorBufferCustomTensorBufferHandle, so this can create a view of
+/// `tensor_type` onto that buffer's memory (e.g. a smaller-context KV cache
+/// onto the largest one). The returned buffer does not own the memory; the
+/// caller must keep the source buffer alive for the returned buffer's lifetime.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtEnvironment,
@@ -1164,6 +1428,20 @@ external int LiteRtCreateTensorBufferFromCustomHandle(
   ffi.Pointer<LiteRtTensorBuffer> buffer,
 );
 
+/// Create a tensor buffer from an existing DMA-BUF buffer of a given size, with
+/// optional DMA-BUF buffer deallocator (it can be NULL). An non-zero
+/// `dmabuf_buffer_offset` can be used to specify multiple tensor buffers sharing
+/// the same underlying ION buffer, in which case parameter `ion_buffer_size`
+/// must be the entire size of the underlying ION memory buffer, including the
+/// allocation needed for all tensor buffers sharing it.
+///
+/// Caller owns the returned LiteRtTensorBuffer. The owner is responsible for
+/// calling LiteRtDestroyTensorBuffer() to release the object.
+/// NULL deallocator means that the DMA-BUF buffer is not managed by the tensor
+/// buffer and therefore must be released separately by the caller.
+///
+/// @warning kLiteRtStatusErrorUnsupported is returned if DMABUF is not
+/// supported.
 @ffi.Native<
   ffi.UnsignedInt Function(
     ffi.Pointer<LiteRtRankedTensorType>,
@@ -1185,6 +1463,21 @@ external int LiteRtCreateTensorBufferFromDmaBufBuffer(
   ffi.Pointer<LiteRtTensorBuffer> buffer,
 );
 
+/// Create a tensor buffer from an existing FastRPC memory buffer of a given
+/// size, with optional FastRPC memory buffer deallocator (it can be NULL). An
+/// non-zero `fastrpc_buffer_offset` can be used to specify multiple tensor
+/// buffers sharing the same underlying FastRPC memory buffer, in which case
+/// parameter `fastrpc_buffer_size` must be the entire size of the underlying
+/// FastRPC memory buffer, including the allocation needed for all tensor buffers
+/// sharing it.
+///
+/// Caller owns the returned LiteRtTensorBuffer. The owner is responsible for
+/// calling LiteRtDestroyTensorBuffer() to release the object.
+/// NULL deallocator means that the FastRPC buffer is not managed by the tensor
+/// buffer and therefore must be released separately by the caller.
+///
+/// @warning kLiteRtStatusErrorUnsupported is returned if FASTRPC is not
+/// supported.
 @ffi.Native<
   ffi.UnsignedInt Function(
     ffi.Pointer<LiteRtRankedTensorType>,
@@ -1206,6 +1499,12 @@ external int LiteRtCreateTensorBufferFromFastRpcBuffer(
   ffi.Pointer<LiteRtTensorBuffer> tensor_buffer,
 );
 
+/// Create a tensor buffer from an existing OpenGL Buffer.
+///
+/// Caller owns the returned LiteRtTensorBuffer. The owner is responsible for
+/// calling LiteRtDestroyTensorBuffer() to release the object.
+/// NULL deallocator means that the OpenGL buffer is not managed by the tensor
+/// buffer and therefore must be released separately by the caller.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtEnvironment,
@@ -1229,6 +1528,12 @@ external int LiteRtCreateTensorBufferFromGlBuffer(
   ffi.Pointer<LiteRtTensorBuffer> buffer,
 );
 
+/// Create a tensor buffer from an existing OpenGL Texture.
+///
+/// Caller owns the returned LiteRtTensorBuffer. The owner is responsible for
+/// calling LiteRtDestroyTensorBuffer() to release the object.
+/// NULL deallocator means that the GL texture is not managed by the tensor
+/// buffer and therefore must be released separately by the caller.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtEnvironment,
@@ -1254,6 +1559,19 @@ external int LiteRtCreateTensorBufferFromGlTexture(
   ffi.Pointer<LiteRtTensorBuffer> buffer,
 );
 
+/// Create a tensor buffer from an existing host memory buffer of a given size,
+/// with optional host memory buffer deallocator (it can be NULL). Return an
+/// error if the passed host memory buffer doesn't satisfy
+/// LITERT_HOST_MEMORY_BUFFER_ALIGNMENT alignment.
+///
+/// When interfacing with hardware accelerators that require custom alignment,
+/// check the buffer requirements dynamically using
+/// LiteRtGetTensorBufferRequirementsAlignment().
+///
+/// Caller owns the returned LiteRtTensorBuffer. The owner is responsible for
+/// calling LiteRtDestroyTensorBuffer() to release the object.
+/// NULL deallocator means that the host buffer is not managed by the tensor
+/// buffer and therefore must be released separately by the caller.
 @ffi.Native<
   ffi.UnsignedInt Function(
     ffi.Pointer<LiteRtRankedTensorType>,
@@ -1271,6 +1589,19 @@ external int LiteRtCreateTensorBufferFromHostMemory(
   ffi.Pointer<LiteRtTensorBuffer> buffer,
 );
 
+/// Create a tensor buffer from an existing ION buffer of a given size, with
+/// optional ION buffer deallocator (it can be NULL). An non-zero
+/// `ion_buffer_offset` can be used to specify multiple tensor buffers sharing
+/// the same underlying ION buffer, in which case parameter `ion_buffer_size`
+/// must be the entire size of the underlying ION memory buffer, including the
+/// allocation needed for all tensor buffers sharing it.
+///
+/// Caller owns the returned LiteRtTensorBuffer. The owner is responsible for
+/// calling LiteRtDestroyTensorBuffer() to release the object.
+/// NULL deallocator means that the ION buffer is not managed by the tensor
+/// buffer and therefore must be released separately by the caller.
+///
+/// @warning kLiteRtStatusErrorUnsupported is returned if ION is not supported.
 @ffi.Native<
   ffi.UnsignedInt Function(
     ffi.Pointer<LiteRtRankedTensorType>,
@@ -1292,6 +1623,15 @@ external int LiteRtCreateTensorBufferFromIonBuffer(
   ffi.Pointer<LiteRtTensorBuffer> buffer,
 );
 
+/// Create a tensor buffer from an existing Metal memory of a given size, with
+/// optional metal memory buffer deallocator (it can be NULL).
+///
+/// Caller owns the returned LiteRtTensorBuffer. The owner is responsible for
+/// releasing the object. NULL deallocator means that the Metal buffer is not
+/// managed by the tensor buffer and therefore must be released separately by the
+/// caller.
+///
+/// @warning kLiteRtStatusErrorUnsupported is returned if METAL is not supported.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtEnvironment,
@@ -1313,6 +1653,16 @@ external int LiteRtCreateTensorBufferFromMetalMemory(
   ffi.Pointer<LiteRtTensorBuffer> tensor_buffer,
 );
 
+/// Create a tensor buffer from an existing OpenCL memory of a given size, with
+/// optional opencl memory buffer deallocator (it can be NULL).
+///
+/// Caller owns the returned LiteRtTensorBuffer. The owner is responsible for
+/// calling LiteRtDestroyTensorBuffer() to release the object.
+/// NULL deallocator means that the OpenCL buffer is not managed by the tensor
+/// buffer and therefore must be released separately by the caller.
+///
+/// @warning kLiteRtStatusErrorUnsupported is returned if OPENCL is not
+/// supported.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtEnvironment,
@@ -1334,6 +1684,16 @@ external int LiteRtCreateTensorBufferFromOpenClMemory(
   ffi.Pointer<LiteRtTensorBuffer> buffer,
 );
 
+/// Create a tensor buffer from an existing WebGPU memory of a given size, with
+/// optional WebGPU memory buffer deallocator (it can be NULL).
+///
+/// Caller owns the returned LiteRtTensorBuffer. The owner is responsible for
+/// releasing the object. NULL deallocator means that the Metal buffer is not
+/// managed by the tensor buffer and therefore must be released separately by the
+/// caller.
+///
+/// @warning kLiteRtStatusErrorUnsupported is returned if WEBGPU is not
+/// supported.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtEnvironment,
@@ -1355,6 +1715,16 @@ external int LiteRtCreateTensorBufferFromWebGpuBuffer(
   ffi.Pointer<LiteRtTensorBuffer> tensor_buffer,
 );
 
+/// Create a tensor buffer from an existing WebGPU texture of a given size, with
+/// optional webgpu texture deallocator (it can be NULL).
+///
+/// Caller owns the returned LiteRtTensorBuffer. The owner is responsible for
+/// releasing the object. NULL deallocator means that the WebGPU texture is not
+/// managed by the tensor buffer and therefore must be released separately by the
+/// caller.
+///
+/// @warning kLiteRtStatusErrorUnsupported is returned if WEBGPU is not
+/// supported.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtEnvironment,
@@ -1374,6 +1744,12 @@ external int LiteRtCreateTensorBufferFromWebGpuTexture(
   ffi.Pointer<LiteRtTensorBuffer> tensor_buffer,
 );
 
+/// Create a LiteRtTensorBufferRequirements from a list of supported tensor
+/// buffer types, buffer size, strides, and alignment.
+///
+/// Caller owns the returned LiteRtTensorBufferRequirements. The owner is
+/// responsible for calling LiteRtDestroyTensorBufferRequirements() to release
+/// the object.
 @ffi.Native<
   ffi.UnsignedInt Function(
     ffi.Int,
@@ -1393,6 +1769,12 @@ external int LiteRtCreateTensorBufferRequirements(
   ffi.Pointer<LiteRtTensorBufferRequirements> requirements,
 );
 
+/// Create a LiteRtTensorBufferRequirements from a list of supported tensor
+/// buffer types, buffer size, strides, and alignment.
+///
+/// Caller owns the returned LiteRtTensorBufferRequirements. The owner is
+/// responsible for calling LiteRtDestroyTensorBufferRequirements() to release
+/// the object.
 @ffi.Native<
   ffi.UnsignedInt Function(
     ffi.Int,
@@ -1414,50 +1796,72 @@ external int LiteRtCreateTensorBufferRequirementsWithAlignment(
   ffi.Pointer<LiteRtTensorBufferRequirements> requirements,
 );
 
+/// Destroy an owned LiteRtCompiledModel object.
 @ffi.Native<ffi.Void Function(LiteRtCompiledModel)>()
 external void LiteRtDestroyCompiledModel(LiteRtCompiledModel compiled_model);
 
+/// Destroy an owned LiteRT environment object.
 @ffi.Native<ffi.Void Function(LiteRtEnvironment)>()
 external void LiteRtDestroyEnvironment(LiteRtEnvironment environment);
 
+/// Destroys an owned LiteRtEvent object.
 @ffi.Native<ffi.Void Function(LiteRtEvent)>()
 external void LiteRtDestroyEvent(LiteRtEvent event);
 
+/// Destroy the metrics object.
 @ffi.Native<ffi.Void Function(LiteRtMetrics)>()
 external void LiteRtDestroyMetrics(LiteRtMetrics metrics);
 
+/// Destroy the given model, freeing any memory it owns.
 @ffi.Native<ffi.Void Function(LiteRtModel)>()
 external void LiteRtDestroyModel(LiteRtModel model);
 
+/// Releases an entire options list starting from `options`.
+///
+/// Warning: Once an `options` item has been appended to another `options` item,
+/// the user will no longer need to destoy the former `options` item manually
+/// with this function.
 @ffi.Native<ffi.Void Function(LiteRtOpaqueOptions)>()
 external void LiteRtDestroyOpaqueOptions(LiteRtOpaqueOptions options);
 
+/// Destroys a compilation option object.
 @ffi.Native<ffi.Void Function(LiteRtOptions)>()
 external void LiteRtDestroyOptions(LiteRtOptions options);
 
+/// Destroys a compilation option object.
 @ffi.Native<ffi.Void Function(LiteRtProfiler)>()
 external void LiteRtDestroyProfiler(LiteRtProfiler profiler);
 
+/// Destroy an owned tensor buffer. If the tensor buffer is managed, the number
+/// of references to it is decreased and released the underlying TensorBufferT
+/// when the last reference is removed.
 @ffi.Native<ffi.Void Function(LiteRtTensorBuffer)>()
 external void LiteRtDestroyTensorBuffer(LiteRtTensorBuffer buffer);
 
+/// Destroy an owned LiteRtTensorBufferRequirements object.
 @ffi.Native<ffi.Void Function(LiteRtTensorBufferRequirements)>()
 external void LiteRtDestroyTensorBufferRequirements(
   LiteRtTensorBufferRequirements requirements,
 );
 
+/// Returns a dup of the event's sync fence fd.
 @ffi.Native<ffi.UnsignedInt Function(LiteRtEvent, ffi.Pointer<ffi.Int>)>()
 external int LiteRtDupFdEvent(LiteRtEvent event, ffi.Pointer<ffi.Int> dup_fd);
 
+/// Create a duplicate of the current tensor buffer. It will increase the
+/// reference count of a managed tensor buffer. And the number decreases when
+/// LiteRtDestroyTensorBuffer() is called.
 @ffi.Native<ffi.UnsignedInt Function(LiteRtTensorBuffer)>()
 external int LiteRtDuplicateTensorBuffer(LiteRtTensorBuffer tensor_buffer);
 
+/// Returns whether the environment has a GPU environment.
 @ffi.Native<ffi.Void Function(LiteRtEnvironment, ffi.Pointer<ffi.Bool>)>()
 external void LiteRtEnvironmentHasGpuEnvironment(
   LiteRtEnvironment environment,
   ffi.Pointer<ffi.Bool> has_gpu_environment,
 );
 
+/// Returns whether the environment supports AHWB/CL interop.
 @ffi.Native<
   ffi.UnsignedInt Function(LiteRtEnvironment, ffi.Pointer<ffi.Bool>)
 >()
@@ -1466,6 +1870,7 @@ external int LiteRtEnvironmentSupportsAhwbClInterop(
   ffi.Pointer<ffi.Bool> is_supported,
 );
 
+/// Returns whether the environment supports AHWB/GL interop.
 @ffi.Native<
   ffi.UnsignedInt Function(LiteRtEnvironment, ffi.Pointer<ffi.Bool>)
 >()
@@ -1474,6 +1879,7 @@ external int LiteRtEnvironmentSupportsAhwbGlInterop(
   ffi.Pointer<ffi.Bool> is_supported,
 );
 
+/// Returns whether the environment supports CL/GL interop.
 @ffi.Native<
   ffi.UnsignedInt Function(LiteRtEnvironment, ffi.Pointer<ffi.Bool>)
 >()
@@ -1482,6 +1888,7 @@ external int LiteRtEnvironmentSupportsClGlInterop(
   ffi.Pointer<ffi.Bool> is_supported,
 );
 
+/// Returns whether the environment supports FP16.
 @ffi.Native<
   ffi.UnsignedInt Function(LiteRtEnvironment, ffi.Pointer<ffi.Bool>)
 >()
@@ -1490,6 +1897,9 @@ external int LiteRtEnvironmentSupportsFP16(
   ffi.Pointer<ffi.Bool> is_supported,
 );
 
+/// Gets the payload data for the `options` list item with a given
+/// payload identifier. Return kLiteRtStatusErrorNotFound if not such item is
+/// found.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtOpaqueOptions,
@@ -1509,6 +1919,8 @@ external int LiteRtFullyConnectedGetQuantizedBiasTypeOption(
   ffi.Pointer<ffi.Uint32> quantized_bias_type,
 );
 
+/// Returns the number of original model operations absorbed/delegated to this
+/// accelerator.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtAcceleratorDelegationMetricsConst,
@@ -1520,6 +1932,8 @@ external int LiteRtGetAcceleratorDelegationMetricsDelegatedNodeCount(
   ffi.Pointer<ffi.Int> delegated_node_count,
 );
 
+/// Returns the bitfield of hardware accelerator types supported by this
+/// accelerator.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtAcceleratorDelegationMetricsConst,
@@ -1531,6 +1945,8 @@ external int LiteRtGetAcceleratorDelegationMetricsHardwareType(
   ffi.Pointer<LiteRtHwAcceleratorSet> hardware_type,
 );
 
+/// Returns the name of the registered hardware accelerator (e.g.
+/// "NpuAccelerator", "LiteRT GPU", "CpuAccelerator").
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtAcceleratorDelegationMetricsConst,
@@ -1542,6 +1958,9 @@ external int LiteRtGetAcceleratorDelegationMetricsName(
   ffi.Pointer<ffi.Pointer<ffi.Char>> name,
 );
 
+/// Returns the number of contiguous delegated subgraphs (delegate kernel nodes
+/// in the execution plan) created for this accelerator. Multiple original model
+/// operations may be fused into a single partition.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtAcceleratorDelegationMetricsConst,
@@ -1553,6 +1972,9 @@ external int LiteRtGetAcceleratorDelegationMetricsPartitionCount(
   ffi.Pointer<ffi.Int> partition_count,
 );
 
+/// Get option APIs for LiteRt ADD op.
+/// Options:
+/// - FusedActivationOption : uint32_t
 @ffi.Native<ffi.UnsignedInt Function(LiteRtOp, ffi.Pointer<ffi.Uint32>)>()
 external int LiteRtGetAddFusedActivationOption(
   LiteRtOp op,
@@ -1577,6 +1999,14 @@ external int LiteRtGetAveragePool2dFusedActivationOption(
   ffi.Pointer<ffi.Uint32> fused_activation_function,
 );
 
+/// Get option APIs for LiteRt AveragePool2d op.
+/// Options:
+/// - padding : uint32_t
+/// - stride_w : int32_t
+/// - stride_h : int32_t
+/// - filter_width : int32_t
+/// - filter_height : int32_t
+/// - fused_activation_function : uint32_t
 @ffi.Native<ffi.UnsignedInt Function(LiteRtOp, ffi.Pointer<ffi.Uint32>)>()
 external int LiteRtGetAveragePool2dPaddingOption(
   LiteRtOp op,
@@ -1595,6 +2025,11 @@ external int LiteRtGetAveragePool2dStrideWOption(
   ffi.Pointer<ffi.Int32> stride_w,
 );
 
+/// Get option APIs for LiteRt BatchMatmul op.
+/// Options:
+/// - AdjXOption : bool
+/// - AdjYOption : bool
+/// - AsymmtericQuantizeInputOption : bool
 @ffi.Native<ffi.UnsignedInt Function(LiteRtOp, ffi.Pointer<ffi.Bool>)>()
 external int LiteRtGetBatchMatmulAdjXOption(
   LiteRtOp op,
@@ -1613,6 +2048,7 @@ external int LiteRtGetBatchMatmulAsymmetricQuantizeInputOption(
   ffi.Pointer<ffi.Bool> asymmetric_quantize_input,
 );
 
+/// Get the block-wise quantization information for a given tensor if it has it.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtTensor,
@@ -1624,6 +2060,7 @@ external int LiteRtGetBlockWiseQuantization(
   ffi.Pointer<LiteRtQuantizationBlockWise> block_wise_quantization,
 );
 
+/// Returns the associated environment of the given compiled model.
 @ffi.Native<
   ffi.UnsignedInt Function(LiteRtCompiledModel, ffi.Pointer<LiteRtEnvironment>)
 >()
@@ -1632,6 +2069,19 @@ external int LiteRtGetCompiledModelEnvironment(
   ffi.Pointer<LiteRtEnvironment> environment,
 );
 
+/// Returns the buffer requirements for the given n-th input tensor. The returned
+/// LiteRtTensorBufferRequirements is used to create the input tensor
+/// buffer.
+///
+/// Parameters:
+/// - compiled_model: the target `LiteRtCompiledModel` object.
+/// - signature_index: the index of the signature in `LiteRtModel`.
+/// - input_index: the index of the input tensor in the signature (subgraph).
+/// - buffer_requirements: the returned `LiteRtTensorBufferRequirements`.
+///
+/// Note: The returned LiteRtTensorBufferRequirements is still owned by the
+/// LiteRtCompiledModel and is only valid during the LiteRtCompileModel's
+/// lifetime.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtCompiledModel,
@@ -1647,6 +2097,15 @@ external int LiteRtGetCompiledModelInputBufferRequirements(
   ffi.Pointer<LiteRtTensorBufferRequirements> buffer_requirements,
 );
 
+/// Returns the tensor layout for the given input tensor. This reflects the most
+/// recent shape requested via LiteRtCompiledModelResizeInputTensor or automatic
+/// resizing during execution.
+///
+/// Parameters:
+/// - compiled_model: the target `LiteRtCompiledModel` object.
+/// - signature_index: the index of the signature in `LiteRtModel`.
+/// - input_index: the index of the input tensor in the signature (subgraph).
+/// - layout: user provided storage to receive the `LiteRtLayout`.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtCompiledModel,
@@ -1662,6 +2121,17 @@ external int LiteRtGetCompiledModelInputTensorLayout(
   ffi.Pointer<LiteRtLayout> layout,
 );
 
+/// Returns the duration of the last native inference in nanoseconds.
+/// If no inference has been executed yet, or if the last inference failed,
+/// *duration_nanoseconds will be set to -1.
+///
+/// Note: When running asynchronously (`async == true`), output buffer
+/// synchronization is bypassed, so the recorded duration reflects the host
+/// dispatch latency rather than the full accelerator completion time.
+///
+/// Parameters:
+/// - compiled_model: the target `LiteRtCompiledModel` object.
+/// - duration_nanoseconds: pointer to int64_t to receive the duration in ns.
 @ffi.Native<
   ffi.UnsignedInt Function(LiteRtCompiledModelConst, ffi.Pointer<ffi.Int64>)
 >()
@@ -1670,6 +2140,19 @@ external int LiteRtGetCompiledModelLastInferenceDuration(
   ffi.Pointer<ffi.Int64> duration_nanoseconds,
 );
 
+/// Returns the buffer requirements for the given n-th output tensor. The
+/// returned LiteRtTensorBufferRequirements is used to create the output tensor
+/// buffer.
+///
+/// Parameters:
+/// - compiled_model: the target `LiteRtCompiledModel` object.
+/// - signature_index: the index of the signature in `LiteRtModel`.
+/// - input_index: the index of the input tensor in the signature (subgraph).
+/// - buffer_requirements: the returned `LiteRtTensorBufferRequirements`.
+///
+/// Note: The returned LiteRtTensorBufferRequirements is still owned by the
+/// LiteRtCompiledModel and is only valid during the LiteRtCompileModel's
+/// lifetime.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtCompiledModel,
@@ -1685,6 +2168,19 @@ external int LiteRtGetCompiledModelOutputBufferRequirements(
   ffi.Pointer<LiteRtTensorBufferRequirements> buffer_requirements,
 );
 
+/// Returns the tensor layouts for all output tensors.
+///
+/// Parameters:
+/// - compiled_model: the target `LiteRtCompiledModel` object.
+/// - signature_index: the index of the signature in `LiteRtModel`.
+/// - num_layouts: the number of output tensor layouts.
+/// - layouts: user allocated memory to store `LiteRtLayout` for tensor outputs.
+/// - update_allocation: whether to update the tensor allocation. Set to true
+/// for dynamic models after resize input tensors.
+///
+/// Note: This function usually should be called after resizing input tensors
+/// to get the new output tensor layouts. User should be responsible for
+/// allocation and deallocating of the layouts memory.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtCompiledModel,
@@ -1708,6 +2204,10 @@ external int LiteRtGetConcatenationAxisOption(
   ffi.Pointer<ffi.Int32> axis,
 );
 
+/// Get option APIs for LiteRt Concatenation op.
+/// Options:
+/// - FusedActivationOption : uint32_t
+/// - AxisOption : int32_t
 @ffi.Native<ffi.UnsignedInt Function(LiteRtOp, ffi.Pointer<ffi.Uint32>)>()
 external int LiteRtGetConcatenationFusedActivationOption(
   LiteRtOp op,
@@ -1732,6 +2232,14 @@ external int LiteRtGetConv2dFusedActivationOption(
   ffi.Pointer<ffi.Uint32> fused_activation_function,
 );
 
+/// Get option APIs for LiteRt Conv2d op.
+/// Options:
+/// - padding : uint32_t
+/// - stride_w : int32_t
+/// - stride_h : int32_t
+/// - fused_activation_function : uint32_t
+/// - dilation_w_factor : int32_t
+/// - dilation_h_factor : int32_t
 @ffi.Native<ffi.UnsignedInt Function(LiteRtOp, ffi.Pointer<ffi.Uint32>)>()
 external int LiteRtGetConv2dPaddingOption(
   LiteRtOp op,
@@ -1774,6 +2282,16 @@ external int LiteRtGetConv3dFusedActivationOption(
   ffi.Pointer<ffi.Uint32> fused_activation_function,
 );
 
+/// Get option APIs for LiteRt Conv3d op.
+/// Options:
+/// - padding : uint32_t
+/// - stride_d : int32_t
+/// - stride_w : int32_t
+/// - stride_h : int32_t
+/// - fused_activation_function : uint32_t
+/// - dilation_d_factor : int32_t
+/// - dilation_w_factor : int32_t
+/// - dilation_h_factor : int32_t
 @ffi.Native<ffi.UnsignedInt Function(LiteRtOp, ffi.Pointer<ffi.Uint32>)>()
 external int LiteRtGetConv3dPaddingOption(
   LiteRtOp op,
@@ -1822,6 +2340,16 @@ external int LiteRtGetConv3dTransposeFusedActivationOption(
   ffi.Pointer<ffi.Uint32> fused_activation_function,
 );
 
+/// Get option APIs for LiteRt Conv3dTranspose op.
+/// Options:
+/// - padding : uint32_t
+/// - stride_d : int32_t
+/// - stride_w : int32_t
+/// - stride_h : int32_t
+/// - fused_activation_function : uint32_t
+/// - dilation_d_factor : int32_t
+/// - dilation_w_factor : int32_t
+/// - dilation_h_factor : int32_t
 @ffi.Native<ffi.UnsignedInt Function(LiteRtOp, ffi.Pointer<ffi.Uint32>)>()
 external int LiteRtGetConv3dTransposePaddingOption(
   LiteRtOp op,
@@ -1846,6 +2374,10 @@ external int LiteRtGetConv3dTransposeStrideWOption(
   ffi.Pointer<ffi.Int32> stride_w,
 );
 
+/// Get option APIs for LiteRt CumSum op.
+/// Options:
+/// - exclusive : bool
+/// - reverse : bool
 @ffi.Native<ffi.UnsignedInt Function(LiteRtOp, ffi.Pointer<ffi.Bool>)>()
 external int LiteRtGetCumsumExclusiveOption(
   LiteRtOp op,
@@ -1858,6 +2390,7 @@ external int LiteRtGetCumsumReverseOption(
   ffi.Pointer<ffi.Bool> reverse,
 );
 
+/// Get custom code for given op, returns error if op is not a custom op.
 @ffi.Native<
   ffi.UnsignedInt Function(LiteRtOp, ffi.Pointer<ffi.Pointer<ffi.Char>>)
 >()
@@ -1866,6 +2399,11 @@ external int LiteRtGetCustomCode(
   ffi.Pointer<ffi.Pointer<ffi.Char>> code,
 );
 
+/// Returns the custom event from the LiteRtEvent. Event type must be
+/// LiteRtEventTypeCustom.
+///
+/// Note: This function is only used for internal components and will not be
+/// exposed in the public C++ API.
 @ffi.Native<
   ffi.UnsignedInt Function(LiteRtEvent, ffi.Pointer<LiteRtCustomEvent>)
 >()
@@ -1874,6 +2412,7 @@ external int LiteRtGetCustomEvent(
   ffi.Pointer<LiteRtCustomEvent> custom_event,
 );
 
+/// Get custom options for given op.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtOp,
@@ -1887,6 +2426,7 @@ external int LiteRtGetCustomOptions(
   ffi.Pointer<ffi.Int32> size,
 );
 
+/// Returns the per-accelerator delegation metrics handle at the given index.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtDelegationMetricsConst,
@@ -1900,6 +2440,8 @@ external int LiteRtGetDelegationMetricsAccelerator(
   ffi.Pointer<LiteRtAcceleratorDelegationMetricsConst> accelerator_metrics,
 );
 
+/// Returns the total number of operations in the graph across active subgraphs
+/// before delegation.
 @ffi.Native<
   ffi.UnsignedInt Function(LiteRtDelegationMetricsConst, ffi.Pointer<ffi.Int>)
 >()
@@ -1908,6 +2450,9 @@ external int LiteRtGetDelegationMetricsTotalNodeCount(
   ffi.Pointer<ffi.Int> total_node_count,
 );
 
+/// Get option APIs for LiteRt DepthToSpace op.
+/// Options:
+/// - block_size : int32_t
 @ffi.Native<ffi.UnsignedInt Function(LiteRtOp, ffi.Pointer<ffi.Int32>)>()
 external int LiteRtGetDepthToSpaceBlockSizeOption(
   LiteRtOp op,
@@ -1938,6 +2483,15 @@ external int LiteRtGetDepthwiseConv2dFusedActivationOption(
   ffi.Pointer<ffi.Uint32> fused_activation_function,
 );
 
+/// Get option APIs for LiteRt DepthwiseConv2d op.
+/// Options:
+/// - padding : uint32_t
+/// - stride_w : int32_t
+/// - stride_h : int32_t
+/// - depth_multiplier : int32_t
+/// - fused_activation_function : uint32_t
+/// - dilation_w_factor : int32_t
+/// - dilation_h_factor : int32_t
 @ffi.Native<ffi.UnsignedInt Function(LiteRtOp, ffi.Pointer<ffi.Uint32>)>()
 external int LiteRtGetDepthwiseConv2dPaddingOption(
   LiteRtOp op,
@@ -1956,12 +2510,16 @@ external int LiteRtGetDepthwiseConv2dStrideWOption(
   ffi.Pointer<ffi.Int32> stride_w,
 );
 
+/// Get option APIs for LiteRt Div op.
+/// Options:
+/// - FusedActivationOption : uint32_t
 @ffi.Native<ffi.UnsignedInt Function(LiteRtOp, ffi.Pointer<ffi.Uint32>)>()
 external int LiteRtGetDivFusedActivationOption(
   LiteRtOp op,
   ffi.Pointer<ffi.Uint32> fused_activation,
 );
 
+/// Get the options that the environment was created with.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtEnvironment,
@@ -1973,6 +2531,9 @@ external int LiteRtGetEnvironmentOptions(
   ffi.Pointer<LiteRtEnvironmentOptions> options,
 );
 
+/// Retrieves the value corresponding to the given tag.
+///
+/// Returns kLiteRtStatusErrorNotFound if the option tag is not found.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtEnvironmentOptions,
@@ -1986,6 +2547,7 @@ external int LiteRtGetEnvironmentOptionsValue(
   ffi.Pointer<LiteRtAny> value,
 );
 
+/// Returns the native event of the custom event if supported.
 @ffi.Native<
   ffi.UnsignedInt Function(LiteRtEvent, ffi.Pointer<ffi.Pointer<ffi.Void>>)
 >()
@@ -2028,6 +2590,13 @@ external int LiteRtGetFullyConnectedAsymmetricQuantizeInputOption(
   ffi.Pointer<ffi.Bool> asymmetric_quantize_input,
 );
 
+/// Get option APIs for LiteRt FullyConnected op.
+/// Options:
+/// - FusedActivationOption : uint32_t
+/// - WeightsFormatOption : uint32_t
+/// - KeepNumDimsOption : bool
+/// - QuantizedBiasTypeOption : uint32_t
+/// - AsymmtericQuantizeInputOption : bool
 @ffi.Native<ffi.UnsignedInt Function(LiteRtOp, ffi.Pointer<ffi.Uint32>)>()
 external int LiteRtGetFullyConnectedFusedActivationOption(
   LiteRtOp op,
@@ -2046,6 +2615,10 @@ external int LiteRtGetFullyConnectedWeightsFormatOption(
   ffi.Pointer<ffi.Uint32> weights_format,
 );
 
+/// Get option APIs for LiteRt Gather op.
+/// Options:
+/// - axisOption : int32_t
+/// - batch_dims : int32_t
 @ffi.Native<ffi.UnsignedInt Function(LiteRtOp, ffi.Pointer<ffi.Int32>)>()
 external int LiteRtGetGatherAxisOption(
   LiteRtOp op,
@@ -2058,6 +2631,9 @@ external int LiteRtGetGatherBatchDimsOption(
   ffi.Pointer<ffi.Int32> batch_dims,
 );
 
+/// Get option APIs for LiteRt Gelu op.
+/// Options:
+/// - approximate : bool
 @ffi.Native<ffi.UnsignedInt Function(LiteRtOp, ffi.Pointer<ffi.Bool>)>()
 external int LiteRtGetGeluApproximateOption(
   LiteRtOp op,
@@ -2082,6 +2658,14 @@ external int LiteRtGetL2Pool2dFusedActivationOption(
   ffi.Pointer<ffi.Uint32> fused_activation_function,
 );
 
+/// Get option APIs for LiteRt L2Pool2d op.
+/// Options:
+/// - padding : uint32_t
+/// - stride_w : int32_t
+/// - stride_h : int32_t
+/// - filter_width : int32_t
+/// - filter_height : int32_t
+/// - fused_activation_function : uint32_t
 @ffi.Native<ffi.UnsignedInt Function(LiteRtOp, ffi.Pointer<ffi.Uint32>)>()
 external int LiteRtGetL2Pool2dPaddingOption(
   LiteRtOp op,
@@ -2100,6 +2684,9 @@ external int LiteRtGetL2Pool2dStrideWOption(
   ffi.Pointer<ffi.Int32> stride_w,
 );
 
+/// Get option APIs for LiteRt LeakyRelu op.
+/// Options:
+/// - alpha : float
 @ffi.Native<ffi.UnsignedInt Function(LiteRtOp, ffi.Pointer<ffi.Float>)>()
 external int LiteRtGetLeakyReluAlphaOption(
   LiteRtOp op,
@@ -2124,12 +2711,20 @@ external int LiteRtGetLocalResponseNormalizationBiasOption(
   ffi.Pointer<ffi.Float> bias,
 );
 
+/// Get option APIs for LiteRt LocalResponseNormalization op.
+/// Options:
+/// - radius : int32_t
+/// - bias : float
+/// - alpha : float
+/// - beta : float
 @ffi.Native<ffi.UnsignedInt Function(LiteRtOp, ffi.Pointer<ffi.Int32>)>()
 external int LiteRtGetLocalResponseNormalizationRadiusOption(
   LiteRtOp op,
   ffi.Pointer<ffi.Int32> radius,
 );
 
+/// Get the index of the entry subgraph.
+/// TODO: b/365299994 - Figure out signatures.
 @ffi.Native<
   ffi.UnsignedInt Function(LiteRtModel, ffi.Pointer<LiteRtParamIndex>)
 >()
@@ -2156,6 +2751,14 @@ external int LiteRtGetMaxPool2dFusedActivationOption(
   ffi.Pointer<ffi.Uint32> fused_activation_function,
 );
 
+/// Get option APIs for LiteRt MaxPool2d op.
+/// Options:
+/// - padding : uint32_t
+/// - stride_w : int32_t
+/// - stride_h : int32_t
+/// - filter_width : int32_t
+/// - filter_height : int32_t
+/// - fused_activation_function : uint32_t
 @ffi.Native<ffi.UnsignedInt Function(LiteRtOp, ffi.Pointer<ffi.Uint32>)>()
 external int LiteRtGetMaxPool2dPaddingOption(
   LiteRtOp op,
@@ -2174,12 +2777,18 @@ external int LiteRtGetMaxPool2dStrideWOption(
   ffi.Pointer<ffi.Int32> stride_w,
 );
 
+/// Get option APIs for LiteRt Mean op.
+/// Options:
+/// - keepdimsOption : bool
 @ffi.Native<ffi.UnsignedInt Function(LiteRtOp, ffi.Pointer<ffi.Bool>)>()
 external int LiteRtGetMeanKeepDimsOption(
   LiteRtOp op,
   ffi.Pointer<ffi.Bool> keepdims,
 );
 
+/// Fetch a specific metric.
+/// NOTE The output object fields are owned by the `metrics` object and should
+/// not be used after the `metrics` object has been destroyed.
 @ffi.Native<
   ffi.UnsignedInt Function(LiteRtMetrics, ffi.Int, ffi.Pointer<LiteRtMetric>)
 >()
@@ -2189,12 +2798,16 @@ external int LiteRtGetMetric(
   ffi.Pointer<LiteRtMetric> metric,
 );
 
+/// Get option APIs for LiteRt Mirror Pad op.
+/// Options:
+/// - mode : uint32_t
 @ffi.Native<ffi.UnsignedInt Function(LiteRtOp, ffi.Pointer<ffi.Uint32>)>()
 external int LiteRtGetMirrorPadModeOption(
   LiteRtOp op,
   ffi.Pointer<ffi.Uint32> mode,
 );
 
+/// Get the metadata buffer associated with given key if it exists.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtModel,
@@ -2210,6 +2823,10 @@ external int LiteRtGetModelMetadata(
   ffi.Pointer<ffi.Size> metadata_buffer_size,
 );
 
+/// Get the signature at the given index in the model
+///
+/// Note: The returned LiteRtSignature is only valid during the LiteRtModel's
+/// lifetime.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtModel,
@@ -2223,6 +2840,10 @@ external int LiteRtGetModelSignature(
   ffi.Pointer<LiteRtSignature> signature,
 );
 
+/// Get subgraph at given index in model.
+///
+/// Note: The returned LiteRtSubgraph is only valid during the LiteRtModel's
+/// lifetime.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtModel,
@@ -2236,17 +2857,23 @@ external int LiteRtGetModelSubgraph(
   ffi.Pointer<LiteRtSubgraph> subgraph,
 );
 
+/// Get option APIs for LiteRt Mul op.
+/// Options:
+/// - FusedActivationOption : uint32_t
 @ffi.Native<ffi.UnsignedInt Function(LiteRtOp, ffi.Pointer<ffi.Uint32>)>()
 external int LiteRtGetMulFusedActivationOption(
   LiteRtOp op,
   ffi.Pointer<ffi.Uint32> fused_activation,
 );
 
+/// Iterate through the next item in the option list pointed by `options` and
+/// sets parameter `options` to null if there is no next item.
 @ffi.Native<ffi.UnsignedInt Function(ffi.Pointer<LiteRtOpaqueOptions>)>()
 external int LiteRtGetNextOpaqueOptions(
   ffi.Pointer<LiteRtOpaqueOptions> options,
 );
 
+/// Returns the number of per-accelerator delegation metrics entries.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtDelegationMetricsConst,
@@ -2258,12 +2885,14 @@ external int LiteRtGetNumDelegationMetricsAccelerators(
   ffi.Pointer<LiteRtParamIndex> num_accelerators,
 );
 
+/// Get the number of metrics collected.
 @ffi.Native<ffi.UnsignedInt Function(LiteRtMetrics, ffi.Pointer<ffi.Int>)>()
 external int LiteRtGetNumMetrics(
   LiteRtMetrics metrics,
   ffi.Pointer<ffi.Int> num_metrics,
 );
 
+/// Get the number of signatures defined in the model.
 @ffi.Native<
   ffi.UnsignedInt Function(LiteRtModel, ffi.Pointer<LiteRtParamIndex>)
 >()
@@ -2272,6 +2901,7 @@ external int LiteRtGetNumModelSignatures(
   ffi.Pointer<LiteRtParamIndex> num_signatures,
 );
 
+/// Get number of subgraphs in model.
 @ffi.Native<
   ffi.UnsignedInt Function(LiteRtModel, ffi.Pointer<LiteRtParamIndex>)
 >()
@@ -2280,24 +2910,28 @@ external int LiteRtGetNumModelSubgraphs(
   ffi.Pointer<LiteRtParamIndex> num_subgraphs,
 );
 
+/// Get input tensors of given op.
 @ffi.Native<ffi.UnsignedInt Function(LiteRtOp, ffi.Pointer<LiteRtParamIndex>)>()
 external int LiteRtGetNumOpInputs(
   LiteRtOp op,
   ffi.Pointer<LiteRtParamIndex> num_inputs,
 );
 
+/// Get output tensors of given op.
 @ffi.Native<ffi.UnsignedInt Function(LiteRtOp, ffi.Pointer<LiteRtParamIndex>)>()
 external int LiteRtGetNumOpOutputs(
   LiteRtOp op,
   ffi.Pointer<LiteRtParamIndex> num_outputs,
 );
 
+/// Gets the number of events.
 @ffi.Native<ffi.UnsignedInt Function(LiteRtProfiler, ffi.Pointer<ffi.Int>)>()
 external int LiteRtGetNumProfilerEvents(
   LiteRtProfiler profiler,
   ffi.Pointer<ffi.Int> num_events,
 );
 
+/// Get the number of inputs for the given signature.
 @ffi.Native<
   ffi.UnsignedInt Function(LiteRtSignature, ffi.Pointer<LiteRtParamIndex>)
 >()
@@ -2306,6 +2940,7 @@ external int LiteRtGetNumSignatureInputs(
   ffi.Pointer<LiteRtParamIndex> num_inputs,
 );
 
+/// Get the number of outputs for the given signature.
 @ffi.Native<
   ffi.UnsignedInt Function(LiteRtSignature, ffi.Pointer<LiteRtParamIndex>)
 >()
@@ -2314,6 +2949,10 @@ external int LiteRtGetNumSignatureOutputs(
   ffi.Pointer<LiteRtParamIndex> num_outputs,
 );
 
+/// Get input tensors for given subgraph.
+///
+/// Note: The returned LiteRtTensor is only valid during the LiteRtModel's
+/// lifetime.
 @ffi.Native<
   ffi.UnsignedInt Function(LiteRtSubgraph, ffi.Pointer<LiteRtParamIndex>)
 >()
@@ -2322,6 +2961,7 @@ external int LiteRtGetNumSubgraphInputs(
   ffi.Pointer<LiteRtParamIndex> num_inputs,
 );
 
+/// Get all ops in given subgraph in a topological order.
 @ffi.Native<
   ffi.UnsignedInt Function(LiteRtSubgraph, ffi.Pointer<LiteRtParamIndex>)
 >()
@@ -2330,6 +2970,10 @@ external int LiteRtGetNumSubgraphOps(
   ffi.Pointer<LiteRtParamIndex> num_ops,
 );
 
+/// Get output tensors for given subgraph.
+///
+/// Note: The returned LiteRtTensor is only valid during the LiteRtModel's
+/// lifetime.
 @ffi.Native<
   ffi.UnsignedInt Function(LiteRtSubgraph, ffi.Pointer<LiteRtParamIndex>)
 >()
@@ -2346,6 +2990,7 @@ external int LiteRtGetNumTensorBufferRequirementsSupportedBufferTypes(
   ffi.Pointer<ffi.Int> num_types,
 );
 
+/// Get all the ops that reference given tensor, and at what operand index.
 @ffi.Native<
   ffi.UnsignedInt Function(LiteRtTensor, ffi.Pointer<LiteRtParamIndex>)
 >()
@@ -2354,12 +2999,16 @@ external int LiteRtGetNumTensorUses(
   ffi.Pointer<LiteRtParamIndex> num_uses,
 );
 
+/// Get option APIs for LiteRt OneHot op.
+/// Options:
+/// - axis : int32_t
 @ffi.Native<ffi.UnsignedInt Function(LiteRtOp, ffi.Pointer<ffi.Int32>)>()
 external int LiteRtGetOneHotAxisOption(
   LiteRtOp op,
   ffi.Pointer<ffi.Int32> axis,
 );
 
+/// Get code corresponding to operation type for given op.
 @ffi.Native<ffi.UnsignedInt Function(LiteRtOp, ffi.Pointer<ffi.UnsignedInt>)>()
 external int LiteRtGetOpCode(LiteRtOp op, ffi.Pointer<ffi.UnsignedInt> code);
 
@@ -2389,6 +3038,10 @@ external int LiteRtGetOpOutput(
   ffi.Pointer<LiteRtTensor> output,
 );
 
+/// Retrieves the head of the accelerator compilation option list.
+///
+/// Note: The following elements may be retrieved with
+/// `LiteRtGetNextAcceleratorCompilationOptions`.
 @ffi.Native<
   ffi.UnsignedInt Function(LiteRtOptions, ffi.Pointer<LiteRtOpaqueOptions>)
 >()
@@ -2397,6 +3050,7 @@ external int LiteRtGetOpaqueOptions(
   ffi.Pointer<LiteRtOpaqueOptions> opaque_options,
 );
 
+/// Gets the payload data field of the first item in the given `options` list.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtOpaqueOptions,
@@ -2408,6 +3062,11 @@ external int LiteRtGetOpaqueOptionsData(
   ffi.Pointer<ffi.Pointer<ffi.Void>> payload_data,
 );
 
+/// Computes and returns the payload hash for the first item in the given
+/// `options` list.
+///
+/// If no hash function has been set via `LiteRtSetOpaqueOptionsHash`, defaults
+/// to hashing the payload as a null-terminated C string.
 @ffi.Native<
   ffi.UnsignedInt Function(LiteRtOpaqueOptions, ffi.Pointer<ffi.Uint64>)
 >()
@@ -2416,6 +3075,8 @@ external int LiteRtGetOpaqueOptionsHash(
   ffi.Pointer<ffi.Uint64> hash,
 );
 
+/// Gets the patload identifier field of the first item in the given `options`
+/// list.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtOpaqueOptions,
@@ -2427,6 +3088,7 @@ external int LiteRtGetOpaqueOptionsIdentifier(
   ffi.Pointer<ffi.Pointer<ffi.Char>> payload_identifier,
 );
 
+/// Gets the hardware accelerators to apply during model compilation.
 @ffi.Native<
   ffi.UnsignedInt Function(LiteRtOptions, ffi.Pointer<LiteRtHwAcceleratorSet>)
 >()
@@ -2435,6 +3097,10 @@ external int LiteRtGetOptionsHardwareAccelerators(
   ffi.Pointer<LiteRtHwAcceleratorSet> hardware_accelerators,
 );
 
+/// Get option APIs for LiteRt Pack op.
+/// Options:
+/// - axis : int32_t
+/// - values_count : int32_t
 @ffi.Native<ffi.UnsignedInt Function(LiteRtOp, ffi.Pointer<ffi.Int32>)>()
 external int LiteRtGetPackAxisOption(LiteRtOp op, ffi.Pointer<ffi.Int32> axis);
 
@@ -2444,6 +3110,7 @@ external int LiteRtGetPackValuesCountOption(
   ffi.Pointer<ffi.Int32> values_count,
 );
 
+/// Get the per-channel quantization information for a given tensor if it has it.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtTensor,
@@ -2455,6 +3122,7 @@ external int LiteRtGetPerChannelQuantization(
   ffi.Pointer<LiteRtQuantizationPerChannel> per_channel_quantization,
 );
 
+/// Get the per-tensor quantization information for a given tensor if it has it.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtTensor,
@@ -2466,6 +3134,8 @@ external int LiteRtGetPerTensorQuantization(
   ffi.Pointer<LiteRtQuantizationPerTensor> per_tensor_quantization,
 );
 
+/// Gets the profile summary.The caller is responsible for freeing the memory of
+/// the `summary` string using C library `free()`.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtProfiler,
@@ -2479,6 +3149,9 @@ external int LiteRtGetProfileSummary(
   ffi.Pointer<ffi.Pointer<ffi.Char>> summary,
 );
 
+/// Get events. The events are copied to the provided buffer, caller is
+/// responsible to allocate the buffer and provide the size of the buffer
+/// (num_events).
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtProfiler,
@@ -2492,6 +3165,8 @@ external int LiteRtGetProfilerEvents(
   ffi.Pointer<ProfiledEventData> events,
 );
 
+/// LINT.ThenChange(../cc/litert_model_types.h:quantization_type_id)
+/// Get the identifier for the type of quantization for a given tensor.
 @ffi.Native<
   ffi.UnsignedInt Function(LiteRtTensor, ffi.Pointer<ffi.UnsignedInt>)
 >()
@@ -2500,6 +3175,7 @@ external int LiteRtGetQuantizationTypeId(
   ffi.Pointer<ffi.UnsignedInt> q_type_id,
 );
 
+/// Get ranked tensor type info, return bad status if not ranked.
 @ffi.Native<
   ffi.UnsignedInt Function(LiteRtTensor, ffi.Pointer<LiteRtRankedTensorType>)
 >()
@@ -2508,30 +3184,50 @@ external int LiteRtGetRankedTensorType(
   ffi.Pointer<LiteRtRankedTensorType> ranked_tensor_type,
 );
 
+/// Get option APIs for LiteRt ReduceAll op.
+/// Options:
+/// - KeepdimsOption : bool
 @ffi.Native<ffi.UnsignedInt Function(LiteRtOp, ffi.Pointer<ffi.Bool>)>()
 external int LiteRtGetReduceAllKeepDimsOption(
   LiteRtOp op,
   ffi.Pointer<ffi.Bool> keepdims,
 );
 
+/// Get option APIs for LiteRt ReduceAny op.
+/// Options:
+/// - KeepdimsOption : bool
 @ffi.Native<ffi.UnsignedInt Function(LiteRtOp, ffi.Pointer<ffi.Bool>)>()
 external int LiteRtGetReduceAnyKeepDimsOption(
   LiteRtOp op,
   ffi.Pointer<ffi.Bool> keepdims,
 );
 
+/// Get option APIs for LiteRt ReduceMax op.
+/// Options:
+/// - KeepdimsOption : bool
 @ffi.Native<ffi.UnsignedInt Function(LiteRtOp, ffi.Pointer<ffi.Bool>)>()
 external int LiteRtGetReduceMaxKeepDimsOption(
   LiteRtOp op,
   ffi.Pointer<ffi.Bool> keepdims,
 );
 
+/// Get option APIs for LiteRt ReduceMin op.
+/// Options:
+/// - KeepdimsOption : bool
 @ffi.Native<ffi.UnsignedInt Function(LiteRtOp, ffi.Pointer<ffi.Bool>)>()
 external int LiteRtGetReduceMinKeepDimsOption(
   LiteRtOp op,
   ffi.Pointer<ffi.Bool> keepdims,
 );
 
+/// Get option APIs for LiteRt Reshape op.
+/// Options:
+/// - new_shape : int32_t\[\]
+/// - new_shape_size : int32_t
+///
+/// Note that for a Reshape op to unpack a tensor of one element to a scalar, the
+/// 'new_shape' may be set to nullptr and 'new_shape_size' may be set to 0. The
+/// return value is kLiteRtStatusOk in this case.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtOp,
@@ -2545,6 +3241,10 @@ external int LiteRtGetReshapeNewShapeOption(
   ffi.Pointer<ffi.Int32> new_shape_size,
 );
 
+/// Get option APIs for LiteRt ResizeBilinear op.
+/// Options:
+/// - align_corners : bool
+/// - half_pixel_centers : bool
 @ffi.Native<ffi.UnsignedInt Function(LiteRtOp, ffi.Pointer<ffi.Bool>)>()
 external int LiteRtGetResizeBilinearAlignCornersOption(
   LiteRtOp op,
@@ -2557,6 +3257,10 @@ external int LiteRtGetResizeBilinearHalfPixelCenterOption(
   ffi.Pointer<ffi.Bool> half_pixel_centers,
 );
 
+/// Get option APIs for LiteRt ResizeNearestNeighbor op.
+/// Options:
+/// - align_corners : bool
+/// - half_pixel_centers : bool
 @ffi.Native<ffi.UnsignedInt Function(LiteRtOp, ffi.Pointer<ffi.Bool>)>()
 external int LiteRtGetResizeNearestNeighborAlignCornersOption(
   LiteRtOp op,
@@ -2569,6 +3273,8 @@ external int LiteRtGetResizeNearestNeighborHalfPixelCenterOption(
   ffi.Pointer<ffi.Bool> half_pixel_centers,
 );
 
+/// Returns the ABI version of the LiteRT runtime.
+/// This API was added in version 1.3.0.
 @ffi.Native<ffi.UnsignedInt Function(ffi.Pointer<ffi.Pointer<ffi.Char>>)>()
 external int LiteRtGetRuntimeAbiVersion(
   ffi.Pointer<ffi.Pointer<ffi.Char>> abi_version,
@@ -2593,6 +3299,9 @@ external int LiteRtGetSHLOCompositeOpDecompositionSubgraphIndex(
   ffi.Pointer<ffi.Int32> decomposition_subgraph_index,
 );
 
+/// Returns the name of the SHLO composite op.
+/// The returned string pointer is owned by the LiteRtModel to which the given
+/// LiteRtOp belongs. It becomes invalid when the LiteRtModel is destroyed.
 @ffi.Native<
   ffi.UnsignedInt Function(LiteRtOp, ffi.Pointer<ffi.Pointer<ffi.Char>>)
 >()
@@ -2607,6 +3316,9 @@ external int LiteRtGetSHLOCompositeOpVersion(
   ffi.Pointer<ffi.Int32> version,
 );
 
+/// Get the name of the i-th of input tensor name for the given signature.
+/// The returned string pointer is owned by the LiteRtModel to which the given
+/// Signature belongs. It becomes invalid when the LiteRtModel is destroyed.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtSignature,
@@ -2620,6 +3332,10 @@ external int LiteRtGetSignatureInputName(
   ffi.Pointer<ffi.Pointer<ffi.Char>> input_name,
 );
 
+/// Get the input tensor for the given signature and input name.
+///
+/// Note: The returned LiteRtTensor is only valid during the LiteRtModel's
+/// lifetime.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtSignature,
@@ -2633,6 +3349,7 @@ external int LiteRtGetSignatureInputTensor(
   ffi.Pointer<LiteRtTensor> tensor,
 );
 
+/// Get the input tensor for the given signature and input index.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtSignature,
@@ -2646,6 +3363,9 @@ external int LiteRtGetSignatureInputTensorByIndex(
   ffi.Pointer<LiteRtTensor> tensor,
 );
 
+/// Get the signature key string defined in the model.
+/// The returned string pointer is owned by the LiteRtModel to which the given
+/// Signature belongs. It becomes invalid when the LiteRtModel is destroyed.
 @ffi.Native<
   ffi.UnsignedInt Function(LiteRtSignature, ffi.Pointer<ffi.Pointer<ffi.Char>>)
 >()
@@ -2654,6 +3374,9 @@ external int LiteRtGetSignatureKey(
   ffi.Pointer<ffi.Pointer<ffi.Char>> signature_key,
 );
 
+/// Get the name of the i-th of output tensor name for the given signature.
+/// The returned string pointer is owned by the LiteRtModel to which the given
+/// Signature belongs. It becomes invalid when the LiteRtModel is destroyed.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtSignature,
@@ -2667,6 +3390,10 @@ external int LiteRtGetSignatureOutputName(
   ffi.Pointer<ffi.Pointer<ffi.Char>> output_name,
 );
 
+/// Get the output tensor for the given signature and output name.
+///
+/// Note: The returned LiteRtTensor is only valid during the LiteRtModel's
+/// lifetime.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtSignature,
@@ -2680,6 +3407,7 @@ external int LiteRtGetSignatureOutputTensor(
   ffi.Pointer<LiteRtTensor> tensor,
 );
 
+/// Get the output tensor for the given signature and output index.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtSignature,
@@ -2693,6 +3421,7 @@ external int LiteRtGetSignatureOutputTensorByIndex(
   ffi.Pointer<LiteRtTensor> tensor,
 );
 
+/// Get the associated subgraph for the given signature.
 @ffi.Native<
   ffi.UnsignedInt Function(LiteRtSignature, ffi.Pointer<LiteRtSubgraph>)
 >()
@@ -2701,30 +3430,46 @@ external int LiteRtGetSignatureSubgraph(
   ffi.Pointer<LiteRtSubgraph> subgraph,
 );
 
+/// Get option APIs for LiteRt Softmax op.
+/// Options:
+/// - BetaOption : float
 @ffi.Native<ffi.UnsignedInt Function(LiteRtOp, ffi.Pointer<ffi.Float>)>()
 external int LiteRtGetSoftmaxBetaOption(
   LiteRtOp op,
   ffi.Pointer<ffi.Float> beta,
 );
 
+/// Get option APIs for LiteRt SpaceToDepth op.
+/// Options:
+/// - block_size : int32_t
 @ffi.Native<ffi.UnsignedInt Function(LiteRtOp, ffi.Pointer<ffi.Int32>)>()
 external int LiteRtGetSpaceToDepthBlockSizeOption(
   LiteRtOp op,
   ffi.Pointer<ffi.Int32> block_size,
 );
 
+/// Get option APIs for LiteRt Split op.
+/// Options:
+/// - num_splits : int32_t
 @ffi.Native<ffi.UnsignedInt Function(LiteRtOp, ffi.Pointer<ffi.Int32>)>()
 external int LiteRtGetSplitNumSplitsOption(
   LiteRtOp op,
   ffi.Pointer<ffi.Int32> num_splits,
 );
 
+/// Get option APIs for LiteRt SplitV op.
+/// Options:
+/// - num_splits : int32_t
 @ffi.Native<ffi.UnsignedInt Function(LiteRtOp, ffi.Pointer<ffi.Int32>)>()
 external int LiteRtGetSplitVNumSplitsOption(
   LiteRtOp op,
   ffi.Pointer<ffi.Int32> num_splits,
 );
 
+/// Get option APIs for LiteRt Squeeze op.
+/// Options:
+/// - squeeze_dims : int32_t\[\]
+/// - num_squeeze_dims : int32_t
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtOp,
@@ -2774,6 +3519,10 @@ external int LiteRtGetStridedSliceShrinkAxisMaskOption(
   ffi.Pointer<ffi.Int32> shrink_axis_mask,
 );
 
+/// Get option APIs for LiteRt Sub op.
+/// Options:
+/// - FusedActivationOption : uint32_t
+/// - (Not supported) PotScaleInt16Option : bool
 @ffi.Native<ffi.UnsignedInt Function(LiteRtOp, ffi.Pointer<ffi.Uint32>)>()
 external int LiteRtGetSubFusedActivationOption(
   LiteRtOp op,
@@ -2793,6 +3542,8 @@ external int LiteRtGetSubgraphInput(
   ffi.Pointer<LiteRtTensor> input,
 );
 
+/// Get the string name associated with this subgraph. This is an optional
+/// attribute and if not set will return a zero-length string.
 @ffi.Native<
   ffi.UnsignedInt Function(LiteRtSubgraph, ffi.Pointer<ffi.Pointer<ffi.Char>>)
 >()
@@ -2827,12 +3578,18 @@ external int LiteRtGetSubgraphOutput(
   ffi.Pointer<LiteRtTensor> output,
 );
 
+/// Get option APIs for LiteRt Sum op.
+/// Options:
+/// - KeepdimsOption : bool
 @ffi.Native<ffi.UnsignedInt Function(LiteRtOp, ffi.Pointer<ffi.Bool>)>()
 external int LiteRtGetSumKeepDimsOption(
   LiteRtOp op,
   ffi.Pointer<ffi.Bool> keepdims,
 );
 
+/// Return an error if the backing buffer is not an AhardwareBuffer.
+///
+/// @warning kLiteRtStatusErrorUnsupported is returned if AHWB is not supported.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtTensorBuffer,
@@ -2844,6 +3601,10 @@ external int LiteRtGetTensorBufferAhwb(
   ffi.Pointer<ffi.Pointer<AHardwareBuffer>> ahwb,
 );
 
+/// Return an error if the backing buffer is not a custom tensor buffer.
+///
+/// Caller should know the type of `tensor_buffer` and how to interpret the
+/// custom buffer handle into an actual HW buffer type.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtTensorBuffer,
@@ -2855,6 +3616,10 @@ external int LiteRtGetTensorBufferCustomTensorBufferHandle(
   ffi.Pointer<ffi.Pointer<ffi.Void>> hw_memory_handle,
 );
 
+/// Return an error if the backing buffer is not an DMA-BUF buffer.
+///
+/// @warning kLiteRtStatusErrorUnsupported is returned if DMABUF is not
+/// supported.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtTensorBuffer,
@@ -2868,6 +3633,8 @@ external int LiteRtGetTensorBufferDmaBufBuffer(
   ffi.Pointer<ffi.Int> dmabuf_buffer_fd,
 );
 
+/// Return an event attached a given tensor buffer, or NULL if no such event
+/// exists. The tensor buffer retains ownership of the returned event.
 @ffi.Native<
   ffi.UnsignedInt Function(LiteRtTensorBuffer, ffi.Pointer<LiteRtEvent>)
 >()
@@ -2876,6 +3643,10 @@ external int LiteRtGetTensorBufferEvent(
   ffi.Pointer<LiteRtEvent> event,
 );
 
+/// Return an error if the backing buffer is not a FastRPC memory buffer.
+///
+/// @warning kLiteRtStatusErrorUnsupported is returned if FASTRPC is not
+/// supported.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtTensorBuffer,
@@ -2925,6 +3696,7 @@ external int LiteRtGetTensorBufferGlTexture(
   ffi.Pointer<LiteRtGLint> layer,
 );
 
+/// Return an error if the backing buffer is not allocated on the host memory.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtTensorBuffer,
@@ -2936,6 +3708,9 @@ external int LiteRtGetTensorBufferHostMemory(
   ffi.Pointer<ffi.Pointer<ffi.Void>> host_memory_addr,
 );
 
+/// Return an error if the backing buffer is not an ION buffer.
+///
+/// @warning kLiteRtStatusErrorUnsupported is returned if ION is not supported.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtTensorBuffer,
@@ -2949,6 +3724,9 @@ external int LiteRtGetTensorBufferIonBuffer(
   ffi.Pointer<ffi.Int> ion_buffer_fd,
 );
 
+/// Return an error if the backing buffer is not a Metal memory.
+///
+/// @warning kLiteRtStatusErrorUnsupported is returned if METAL is not supported.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtTensorBuffer,
@@ -2968,6 +3746,10 @@ external int LiteRtGetTensorBufferOffset(
   ffi.Pointer<ffi.Size> offset,
 );
 
+/// Return an error if the backing buffer is not a OpenCL memory.
+///
+/// @warning kLiteRtStatusErrorUnsupported is returned if OPENCL is not
+/// supported.
 @ffi.Native<
   ffi.UnsignedInt Function(LiteRtTensorBuffer, ffi.Pointer<LiteRtClMem>)
 >()
@@ -2976,6 +3758,8 @@ external int LiteRtGetTensorBufferOpenClMemory(
   ffi.Pointer<LiteRtClMem> cl_mem_addr,
 );
 
+/// Returns the size of the tensor buffer in packed bytes. This size is used to
+/// read / write data on locked tensor buffer.
 @ffi.Native<
   ffi.UnsignedInt Function(LiteRtTensorBuffer, ffi.Pointer<ffi.Size>)
 >()
@@ -3006,6 +3790,9 @@ external int LiteRtGetTensorBufferRequirementsBufferSize(
   ffi.Pointer<ffi.Size> buffer_size,
 );
 
+/// Returns the strides of the tensor buffer requirements.
+/// If the strides are not specified, num_strides is 0 and strides is nullptr is
+/// returned.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtTensorBufferRequirements,
@@ -3032,6 +3819,8 @@ external int LiteRtGetTensorBufferRequirementsSupportedTensorBufferType(
   ffi.Pointer<ffi.UnsignedInt> type,
 );
 
+/// Returns the size of the underlying H/W tensor buffer. This size can be
+/// different to the PackedSize() if there is stride and padding exists.
 @ffi.Native<
   ffi.UnsignedInt Function(LiteRtTensorBuffer, ffi.Pointer<ffi.Size>)
 >()
@@ -3059,6 +3848,10 @@ external int LiteRtGetTensorBufferType(
   ffi.Pointer<ffi.UnsignedInt> buffer_type,
 );
 
+/// Return an error if the backing buffer is not a Vulkan device memory.
+///
+/// @warning kLiteRtStatusErrorUnsupported is returned if VULKAN is not
+/// supported.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtTensorBuffer,
@@ -3070,6 +3863,10 @@ external int LiteRtGetTensorBufferVulkanMemory(
   ffi.Pointer<ffi.Pointer<ffi.Void>> hw_memory_handle,
 );
 
+/// Return an error if the backing buffer is not a WebGpu buffer.
+///
+/// @warning kLiteRtStatusErrorUnsupported is returned if WEBGPU is not
+/// supported.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtTensorBuffer,
@@ -3081,6 +3878,8 @@ external int LiteRtGetTensorBufferWebGpuBuffer(
   ffi.Pointer<ffi.Pointer<ffi.Void>> hw_memory_handle,
 );
 
+/// Get the op that defines this tensor and the corresponding output index. If
+/// tensor is a subgraph input, has_defining_op will be false.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtTensor,
@@ -3094,12 +3893,17 @@ external int LiteRtGetTensorDefiningOp(
   ffi.Pointer<LiteRtTensorDefiningOp> defining_op,
 );
 
+/// Get the index associated with this tensor.
 @ffi.Native<ffi.UnsignedInt Function(LiteRtTensor, ffi.Pointer<ffi.Uint32>)>()
 external int LiteRtGetTensorIndex(
   LiteRtTensor tensor,
   ffi.Pointer<ffi.Uint32> tensor_index,
 );
 
+/// Get the string name associated with this tensor. This is an optional
+/// attribute and if not set will return a zero-length string.
+/// The returned string pointer is owned by the LiteRtModel to which the given
+/// Tensor belongs. It becomes invalid when the LiteRtModel is destroyed.
 @ffi.Native<
   ffi.UnsignedInt Function(LiteRtTensor, ffi.Pointer<ffi.Pointer<ffi.Char>>)
 >()
@@ -3108,6 +3912,7 @@ external int LiteRtGetTensorName(
   ffi.Pointer<ffi.Pointer<ffi.Char>> name,
 );
 
+/// Get type identifier from tensor.
 @ffi.Native<
   ffi.UnsignedInt Function(LiteRtTensor, ffi.Pointer<ffi.UnsignedInt>)
 >()
@@ -3131,6 +3936,11 @@ external int LiteRtGetTensorUse(
   ffi.Pointer<LiteRtParamIndex> user_arg_index,
 );
 
+/// Get static weights associated with a given tensor. All tensors have weights,
+/// null weights have size = 0;
+///
+/// Note: The returned LiteRtWeights is only valid during the LiteRtModel's
+/// lifetime.
 @ffi.Native<
   ffi.UnsignedInt Function(LiteRtTensor, ffi.Pointer<LiteRtWeights>)
 >()
@@ -3145,6 +3955,12 @@ external int LiteRtGetTransposeConvFusedActivationOption(
   ffi.Pointer<ffi.Uint32> fused_activation_function,
 );
 
+/// Get option APIs for LiteRt TransposeConv op.
+/// Options:
+/// - padding : uint32_t
+/// - stride_w : int32_t
+/// - stride_h : int32_t
+/// - fused_activation_function : uint32_t
 @ffi.Native<ffi.UnsignedInt Function(LiteRtOp, ffi.Pointer<ffi.Uint32>)>()
 external int LiteRtGetTransposeConvPaddingOption(
   LiteRtOp op,
@@ -3163,6 +3979,10 @@ external int LiteRtGetTransposeConvStrideWOption(
   ffi.Pointer<ffi.Int32> stride_w,
 );
 
+/// Get option APIs for LiteRt Unpack op.
+/// Options:
+/// - axis : int32_t
+/// - num : int32_t
 @ffi.Native<ffi.UnsignedInt Function(LiteRtOp, ffi.Pointer<ffi.Int32>)>()
 external int LiteRtGetUnpackAxisOption(
   LiteRtOp op,
@@ -3172,6 +3992,7 @@ external int LiteRtGetUnpackAxisOption(
 @ffi.Native<ffi.UnsignedInt Function(LiteRtOp, ffi.Pointer<ffi.Int32>)>()
 external int LiteRtGetUnpackNumOption(LiteRtOp op, ffi.Pointer<ffi.Int32> num);
 
+/// Get unranked tensor type info, return bad status if not unranked.
 @ffi.Native<
   ffi.UnsignedInt Function(LiteRtTensor, ffi.Pointer<LiteRtUnrankedTensorType>)
 >()
@@ -3180,12 +4001,15 @@ external int LiteRtGetUnrankedTensorType(
   ffi.Pointer<LiteRtUnrankedTensorType> unranked_tensor_type,
 );
 
+/// Get the buffer id associated with the weights. Buffer id managed internally
+/// by the buffer manager. Buffer id starts from 1.
 @ffi.Native<ffi.UnsignedInt Function(LiteRtWeights, ffi.Pointer<ffi.Int32>)>()
 external int LiteRtGetWeightsBufferId(
   LiteRtWeights weights,
   ffi.Pointer<ffi.Int32> buffer_id,
 );
 
+/// Get opaque array from given tensor weights.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtWeights,
@@ -3199,6 +4023,12 @@ external int LiteRtGetWeightsBytes(
   ffi.Pointer<ffi.Size> size,
 );
 
+/// Create a LiteRT GPU environment with options.
+/// The given `environment` takes ownership of the created GPU environment.
+/// This API is usually called by the GPU accelerator implementation to set GPU
+/// environment options which affect the entire LiteRT runtime.
+///
+/// Note: In most cases, users should not call this API directly.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtEnvironment,
@@ -3220,12 +4050,15 @@ external int LiteRtHasTensorBufferEvent(
   ffi.Pointer<ffi.Bool> has_event,
 );
 
+/// Returns true if the event is signaled.
 @ffi.Native<ffi.UnsignedInt Function(LiteRtEvent, ffi.Pointer<ffi.Bool>)>()
 external int LiteRtIsEventSignaled(
   LiteRtEvent event,
   ffi.Pointer<ffi.Bool> is_signaled,
 );
 
+/// Join requirements from two sources and return an error if the join returns an
+/// empty set of requirements.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtTensorBufferRequirements,
@@ -3239,6 +4072,13 @@ external int LiteRtJoinTensorBufferRequirements(
   ffi.Pointer<LiteRtTensorBufferRequirements> joined_requirements,
 );
 
+/// Lock a tensor buffer and map it to host memory, potentially synchronizing on
+/// an event that was previously attached to the tensor buffer with
+/// `LiteRtSetTensorBufferEvent`.
+///
+/// NOTE: If the underlying H/W buffer has a stride the data will be converted to
+/// the packed buffer.
+/// TODO b/413449050 - Update behavior to return raw H/W buffer as it is.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtTensorBuffer,
@@ -3252,9 +4092,12 @@ external int LiteRtLockTensorBuffer(
   int lock_mode,
 );
 
+/// Removes and deallocates the last option in the linked list pointed by
+/// parameter `options`.
 @ffi.Native<ffi.UnsignedInt Function(ffi.Pointer<LiteRtOpaqueOptions>)>()
 external int LiteRtPopOpaqueOptions(ffi.Pointer<LiteRtOpaqueOptions> options);
 
+/// An append only list of ops.
 @ffi.Native<
   ffi.UnsignedInt Function(LiteRtOpList, LiteRtOp, LiteRtParamIndex)
 >()
@@ -3264,9 +4107,20 @@ external int LiteRtPushOp(
   int partition_index,
 );
 
+/// Resets the profiler.
 @ffi.Native<ffi.UnsignedInt Function(LiteRtProfiler)>()
 external int LiteRtResetProfiler(LiteRtProfiler profiler);
 
+/// Runs the model of the given signature synchronously, with the provided
+/// input/output LiteRtTensorBuffer.
+///
+/// Parameters:
+/// - compiled_model: the target `LiteRtCompiledModel` object.
+/// - signature_index: the index of the signature in `LiteRtModel`.
+/// - num_input_buffers: the number of input `LiteRtTensorBuffer`.
+/// - input_buffers: the array of input `LiteRtTensorBuffer`.
+/// - num_output_buffers: the number of output `LiteRtTensorBuffer`.
+/// - output_buffers: the array of output LiteRtTensorBuffer.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtCompiledModel,
@@ -3286,6 +4140,28 @@ external int LiteRtRunCompiledModel(
   ffi.Pointer<LiteRtTensorBuffer> output_buffers,
 );
 
+/// Runs the model of the given signature asynchronously, if possible, with the
+/// provided input/output LiteRtTensorBuffers. If asynchronous execution is
+/// possible, then the function sets parameter `async` to true; if asynchronous
+/// execution is not possible, then the function runs the model synchronously and
+/// sets parameter `async` to false. Note that:
+///
+/// - Asynchronous execution is possible only in certain cases, based on the ops
+/// included in the model, the selected HW accelerator(s), and the capability
+/// of the user device hardware.
+///
+/// - If asynchronous execution is indeed possible, it may be that only some
+/// parts of the model are run asynchronously (e.g., ops mapped to the GPU)
+/// while other parts of the model are still run synchronously with the
+/// invocation of this call (e.g., ops mapped to the CPU).
+///
+/// - In case of asynchronous execution some or all of the output tensor buffers
+/// will have a synchronization event attached to them and the caller is
+/// responsible for passing such events to a downstream processing step.
+///
+/// Parameters:
+/// - async: optional boolean to let the caller know if the model is being run
+/// asynchronously.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtCompiledModel,
@@ -3307,6 +4183,12 @@ external int LiteRtRunCompiledModelAsync(
   ffi.Pointer<ffi.Bool> async,
 );
 
+/// Runs the model of the given signature asynchronously, if possible, with the
+/// provided input/output LiteRtTensorBuffers, and applies the provided runtime
+/// `options` for this invocation.
+///
+/// `options` is optional; when nullptr, the model is run with the compiled
+/// options only.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtCompiledModel,
@@ -3330,6 +4212,11 @@ external int LiteRtRunCompiledModelAsyncWithOptions(
   LiteRtOptions options,
 );
 
+/// Runs the model for a given signature asynchronously, if possible, with
+/// per-request scheduling info. This is the "set once per request" scenario.
+///
+/// If `scheduling_info` is null, the compiled model's default scheduling info
+/// (set via `LiteRtCompiledModelSetSchedulingInfo`) will be used.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtCompiledModel,
@@ -3353,6 +4240,12 @@ external int LiteRtRunCompiledModelAsyncWithSchedulingInfo(
   ffi.Pointer<LiteRtSchedulingInfo> scheduling_info,
 );
 
+/// Runs the model of the given signature synchronously, with the provided
+/// input/output LiteRtTensorBuffer, and applies the provided runtime `options`
+/// for this invocation.
+///
+/// `options` is optional; when nullptr, the model is run with the compiled
+/// options only.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtCompiledModel,
@@ -3374,6 +4267,11 @@ external int LiteRtRunCompiledModelWithOptions(
   LiteRtOptions options,
 );
 
+/// Runs the model for a given signature synchronously with per-request
+/// scheduling info. This is the "set once per request" scenario.
+///
+/// If `scheduling_info` is null, the compiled model's default scheduling info
+/// (set via `LiteRtCompiledModelSetSchedulingInfo`) will be used.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtCompiledModel,
@@ -3395,6 +4293,12 @@ external int LiteRtRunCompiledModelWithSchedulingInfo(
   ffi.Pointer<LiteRtSchedulingInfo> scheduling_info,
 );
 
+/// Serializes model to valid tflite flatbuffer bytes.
+///
+/// This destroys the model before it returns unless destroy_model is false.
+/// Caller takes ownership of `buf`. Flatbuffers are packed into their arrays
+/// back to front, so the valid flatbuffer is buf\[offset, size\]. See the above
+/// options for more details.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtModel,
@@ -3414,6 +4318,12 @@ external int LiteRtSerializeModel(
   LiteRtModelSerializationOptions options,
 );
 
+/// Serializes model to valid tflite flatbuffer bytes with signatures.
+///
+/// This destroys the model before it returns unless destroy_model is false.
+/// Caller takes ownership of `buf`. Flatbuffers are packed into their arrays
+/// back to front, so the valid flatbuffer is buf\[offset, size\]. See the above
+/// options for more details.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtModel,
@@ -3437,6 +4347,18 @@ external int LiteRtSerializeModelWithSignatures(
   LiteRtModelSerializationOptions options,
 );
 
+/// Sets a callback function that will be called periodically during model
+/// execution to check if the execution should be cancelled.
+///
+/// Parameters:
+/// - compiled_model: the target `LiteRtCompiledModel` object.
+/// - data: user-provided data that will be passed to the callback function.
+/// - check_cancelled_func: callback function that returns true if execution
+/// should be cancelled, false otherwise.
+///
+/// Note: Either use this callback-based mechanism or the non callback version
+/// with LiteRtEnableCompiledModelCancellation/LiteRtCancelCompiledModel, but not
+/// both.
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtCompiledModel,
@@ -3451,12 +4373,21 @@ external int LiteRtSetCompiledModelCancellationFunction(
   check_cancelled_func,
 );
 
+/// Sets a custom event to the LiteRtEvent. Event type must be
+/// LiteRtEventTypeCustom.
 @ffi.Native<ffi.UnsignedInt Function(LiteRtEvent, LiteRtCustomEvent)>()
 external int LiteRtSetCustomEvent(
   LiteRtEvent event,
   LiteRtCustomEvent custom_event,
 );
 
+/// Sets operator resolver callbacks for the given options.
+///
+/// Either `find_builtin_op` or `find_custom_op` may be null if not needed.
+/// `user_data` (if non-null) and any `TfLiteOperator` objects returned by the
+/// callbacks are owned by the caller and must outlive the CompiledModel(s)
+/// created with these options. Returns `kLiteRtStatusErrorUnsupported` in
+/// minimal static CPU builds (`LITERT_DISABLE_CPU`).
 @ffi.Native<
   ffi.UnsignedInt Function(
     LiteRtOptions,
@@ -3472,6 +4403,9 @@ external int LiteRtSetOpResolverOption(
   ffi.Pointer<ffi.Void> user_data,
 );
 
+/// Sets the payload hash function for the first item in the given `options`
+/// list. The hash function takes the payload data as input and returns a 64-bit
+/// hash.
 @ffi.Native<
   ffi.UnsignedInt Function(LiteRtOpaqueOptions, LiteRtOpaqueOptionsHashFunc)
 >()
@@ -3480,36 +4414,49 @@ external int LiteRtSetOpaqueOptionsHash(
   LiteRtOpaqueOptionsHashFunc payload_hash_func,
 );
 
+/// Sets the requested hardware accelerators to apply during model compilation.
 @ffi.Native<ffi.UnsignedInt Function(LiteRtOptions, LiteRtHwAcceleratorSet)>()
 external int LiteRtSetOptionsHardwareAccelerators(
   LiteRtOptions options,
   int hardware_accelerators,
 );
 
+/// Sets the current event source.
 @ffi.Native<ffi.UnsignedInt Function(LiteRtProfiler, ffi.UnsignedInt)>()
 external int LiteRtSetProfilerCurrentEventSource(
   LiteRtProfiler profiler,
   int event_source,
 );
 
+/// Attach a given event to a given tensor buffer. The tensor buffer takes
+/// ownership of the event.
 @ffi.Native<ffi.UnsignedInt Function(LiteRtTensorBuffer, LiteRtEvent)>()
 external int LiteRtSetTensorBufferEvent(
   LiteRtTensorBuffer tensor_buffer,
   LiteRtEvent event,
 );
 
+/// Signals the event to notify the waiters.
 @ffi.Native<ffi.UnsignedInt Function(LiteRtEvent)>()
 external int LiteRtSignalEvent(LiteRtEvent event);
 
+/// Starts profiling.
 @ffi.Native<ffi.UnsignedInt Function(LiteRtProfiler)>()
 external int LiteRtStartProfiler(LiteRtProfiler profiler);
 
+/// Stops profiling.
 @ffi.Native<ffi.UnsignedInt Function(LiteRtProfiler)>()
 external int LiteRtStopProfiler(LiteRtProfiler profiler);
 
+/// Unlock a tensor buffer and (potentially) unmap it from host memory.
+///
+/// NOTE: If the underlying H/W buffer has a stride the data will be converted to
+/// the strided buffer.
+/// TODO b/413449050 - Update behavior to upload contents without conversion.
 @ffi.Native<ffi.UnsignedInt Function(LiteRtTensorBuffer)>()
 external int LiteRtUnlockTensorBuffer(LiteRtTensorBuffer buffer);
 
+/// Pass -1 for timeout_in_ms for indefinite wait.
 @ffi.Native<ffi.UnsignedInt Function(LiteRtEvent, ffi.Int64)>()
 external int LiteRtWaitEvent(LiteRtEvent event, int timeout_in_ms);
 
@@ -3529,8 +4476,11 @@ const int LITERT_HOST_MEMORY_BUFFER_ALIGNMENT = 64;
 
 const int LITERT_TENSOR_MAX_RANK = 8;
 
+/// LiteRT Accelerator object. (litert_accelerator.h)
 typedef LiteRtAccelerator = ffi.Pointer<LiteRtAcceleratorT>;
 typedef LiteRtAcceleratorConst = ffi.Pointer<LiteRtAcceleratorT>;
+
+/// LiteRT AcceleratorDelegationMetrics object. (litert_compiled_model.h)
 typedef LiteRtAcceleratorDelegationMetrics =
     ffi.Pointer<LiteRtAcceleratorDelegationMetricsT>;
 typedef LiteRtAcceleratorDelegationMetricsConst =
@@ -3591,6 +4541,7 @@ final class LiteRtApiVersion extends ffi.Struct {
     ..ref.patch = patch;
 }
 
+/// LiteRT Builder object. (litert_builder.h)
 typedef LiteRtBuilder = ffi.Pointer<LiteRtBuilderT>;
 typedef LiteRtBuilderConst = ffi.Pointer<LiteRtBuilderT>;
 
@@ -3609,6 +4560,8 @@ typedef DartLiteRtClInt = int;
 /// while avoiding a transitive dependency on the OpenCL headers for consumers
 /// that never bind directly to raw OpenCL objects.
 typedef LiteRtClMem = ffi.Pointer<ClMem>;
+
+/// LiteRT CompiledModel object. (litert_compiled_model.h)
 typedef LiteRtCompiledModel = ffi.Pointer<LiteRtCompiledModelT>;
 typedef LiteRtCompiledModelConst = ffi.Pointer<LiteRtCompiledModelT>;
 
@@ -3616,6 +4569,7 @@ final class LiteRtCompiledModelT extends ffi.Opaque {}
 
 final class LiteRtCompilerContext extends ffi.Opaque {}
 
+/// Custom events managed by the client.
 typedef LiteRtCustomEvent = ffi.Pointer<LiteRtCustomEventT>;
 
 final class LiteRtCustomEventT extends ffi.Struct {
@@ -3692,6 +4646,7 @@ final class LiteRtCustomOpKernel extends ffi.Struct {
   >
   Init;
 
+  /// Called when the input size has changed.
   external ffi.Pointer<
     ffi.NativeFunction<
       ffi.UnsignedInt Function(
@@ -3774,6 +4729,9 @@ final class LiteRtCustomOpKernel extends ffi.Struct {
     ..ref.Destroy = Destroy;
 }
 
+/// Storage type needed by buffers to be allocated in the GPU delegate.
+/// Default means the storage type will be automatically determined by the
+/// delegate.
 sealed class LiteRtDelegateBufferStorageType {
   static const kLiteRtDelegateBufferStorageTypeDefault = 0;
   static const kLiteRtDelegateBufferStorageTypeBuffer = 1;
@@ -3784,14 +4742,22 @@ sealed class LiteRtDelegatePrecision {
   static const kLiteRtDelegatePrecisionDefault = 0;
   static const kLiteRtDelegatePrecisionFp16 = 1;
   static const kLiteRtDelegatePrecisionFp32 = 2;
+
+  /// FP16 storage and arithmetic with FP32 accumulation where supported.
+  /// Currently the option is only for the GPU backend and only impacts the
+  /// CONV_2D, DEPTHWISE_CONV_2D, FULLY_CONNECTED, TRANSPOSE_CONV and
+  /// BATCH_MAT_MUL operators and any stablehlo composite op that uses them.
   static const kLiteRtDelegatePrecisionFp16WithFp32Accum = 3;
 }
 
+/// LiteRT DelegateWrapper object. (litert_delegate_wrapper.h).
+/// This wraps a TF Lite delegate (TfLiteOpaqueDelegate*).
 typedef LiteRtDelegateWrapper = ffi.Pointer<LiteRtDelegateWrapperT>;
 typedef LiteRtDelegateWrapperConst = ffi.Pointer<LiteRtDelegateWrapperT>;
 
 final class LiteRtDelegateWrapperT extends ffi.Opaque {}
 
+/// LiteRT DelegationMetrics object. (litert_compiled_model.h)
 typedef LiteRtDelegationMetrics = ffi.Pointer<LiteRtDelegationMetricsT>;
 typedef LiteRtDelegationMetricsConst = ffi.Pointer<LiteRtDelegationMetricsT>;
 
@@ -3815,30 +4781,80 @@ typedef LiteRtEglSyncKhr = ffi.Pointer<LiteRtEglSyncKhrStruct>;
 
 final class LiteRtEglSyncKhrStruct extends ffi.Opaque {}
 
+/// Primitive types for elements in a tensor.
+/// Matched to tensorflow/compiler/mlir/lite/core/c/tflite_types.h
+/// LINT.IfChange(element_types)
 sealed class LiteRtElementType {
+  /// kTfLiteNoType,
   static const kLiteRtElementTypeNone = 0;
+
+  /// kTfLiteBool,
   static const kLiteRtElementTypeBool = 6;
+
+  /// kTfLiteInt2,
   static const kLiteRtElementTypeInt2 = 20;
+
+  /// kTfLiteInt4,
   static const kLiteRtElementTypeInt4 = 18;
+
+  /// kTfLiteInt8,
   static const kLiteRtElementTypeInt8 = 9;
+
+  /// kTfLiteInt16,
   static const kLiteRtElementTypeInt16 = 7;
+
+  /// kTfLiteInt32,
   static const kLiteRtElementTypeInt32 = 2;
+
+  /// kTfLiteInt64,
   static const kLiteRtElementTypeInt64 = 4;
+
+  /// kTfLiteUInt4,
   static const kLiteRtElementTypeUInt4 = 21;
+
+  /// kTfLiteUInt8,
   static const kLiteRtElementTypeUInt8 = 3;
+
+  /// kTfLiteUInt16,
   static const kLiteRtElementTypeUInt16 = 17;
+
+  /// kTfLiteUInt32,
   static const kLiteRtElementTypeUInt32 = 16;
+
+  /// kTfLiteUInt64,
   static const kLiteRtElementTypeUInt64 = 13;
+
+  /// kTfLiteFloat8E4M3FN,
   static const kLiteRtElementTypeFloat8E4M3FN = 22;
+
+  /// kTfLiteFloat8E5M2,
   static const kLiteRtElementTypeFloat8E5M2 = 23;
+
+  /// kTfLiteFloat16,
   static const kLiteRtElementTypeFloat16 = 10;
+
+  /// kTfLiteBFloat16,
   static const kLiteRtElementTypeBFloat16 = 19;
+
+  /// kTfLiteFloat32,
   static const kLiteRtElementTypeFloat32 = 1;
+
+  /// kTfLiteFloat64,
   static const kLiteRtElementTypeFloat64 = 11;
+
+  /// kTfLiteComplex64,
   static const kLiteRtElementTypeComplex64 = 8;
+
+  /// kTfLiteComplex128,
   static const kLiteRtElementTypeComplex128 = 12;
+
+  /// kTfLiteResource,
   static const kLiteRtElementTypeTfResource = 14;
+
+  /// kTfLiteString,
   static const kLiteRtElementTypeTfString = 5;
+
+  /// kTfLiteVariant,
   static const kLiteRtElementTypeTfVariant = 15;
 }
 
@@ -3852,6 +4868,12 @@ final class LiteRtEnvOption extends ffi.Struct {
   external LiteRtAny value;
 }
 
+/// Tags for LiteRtEnvironment options.
+///
+/// NOTE: Enum values are part of the ABI-stable public C API. Do not renumber or
+/// reorder existing entries; append new tags in contiguous ascending order
+/// before `kLiteRtEnvOptionTagNull`.
+/// LINT.IfChange(LiteRtEnvOptionTag)
 sealed class LiteRtEnvOptionTag {
   static const kLiteRtEnvOptionTagCompilerPluginLibraryDir = 0;
   static const kLiteRtEnvOptionTagDispatchLibraryDir = 1;
@@ -3865,27 +4887,50 @@ sealed class LiteRtEnvOptionTag {
   static const kLiteRtEnvOptionTagWebGpuQueue = 9;
   static const kLiteRtEnvOptionTagMetalDevice = 10;
   static const kLiteRtEnvOptionTagMetalCommandQueue = 11;
+
+  /// WARNING: Vulkan support is experimental. See also external Vulkan handle
+  /// tags (kLiteRtEnvOptionTagVulkanInstance, etc.) appended below.
   static const kLiteRtEnvOptionTagVulkanEnvironment = 12;
+
+  /// kLiteRtEnvOptionTagVulkanCommandPool = 13,  // Deprecated.
   static const kLiteRtEnvOptionTagCallbackOnGpuEnvDestroy = 14;
   static const kLiteRtEnvOptionTagCallbackUserDataOnGpuEnvDestroy = 15;
   static const kLiteRtEnvOptionTagMagicNumberConfigs = 16;
   static const kLiteRtEnvOptionTagMagicNumberVerifications = 17;
   static const kLiteRtEnvOptionTagCompilerCacheDir = 18;
+
+  /// Singleton ML Drift WebGPU/Dawn instance required for shared libraries not
+  /// to create their own instances.
   static const kLiteRtEnvOptionTagWebGpuInstance = 19;
+
+  /// Deprecated.
   static const kLiteRtEnvOptionTagWebGpuProcs = 20;
+
+  /// Deprecated.
   static const kLiteRtEnvOptionTagCustomTensorBufferHandlers_deprecated = 21;
   static const kLiteRtEnvOptionTagRuntimeLibraryDir = 22;
 
   /// \internal This is for internal use only, for a custom runtime.
   static const kLiteRtEnvOptionTagSystemRuntimeHandle = 23;
+
+  /// Bitmask of LiteRtHwAccelerators to auto-register when the environment is
+  /// created. If unset, LiteRT auto-registers all supported accelerators.
   static const kLiteRtEnvOptionTagAutoRegisterAccelerators = 24;
+
+  /// Minimum logger severity for the environment.
   static const kLiteRtEnvOptionTagMinLoggerSeverity = 25;
+
+  /// Maximum number of configurations to store per model in the compiler cache.
   static const kLiteRtEnvOptionTagCompilerCacheMaxConfigsPerModel = 26;
   static const kLiteRtEnvOptionTagCompilerCacheMaxTotalSize = 27;
 
   /// \internal This is for internal use only. Reserved for use by LiteRT in
   /// Play services.
   static const kLiteRtEnvOptionTagContext = 28;
+
+  /// An optional custom callback (`void (*)()`) invoked during synchronous
+  /// WebGPU buffer readback (e.g., with Dawn Wire handler) to flush outbound
+  /// wire commands and pump inbound events on the thread message loop.
   static const kLiteRtEnvOptionTagWebGpuFlushCallback = 29;
 
   /// \internal This is for internal use only, for a custom GPU accelerator
@@ -3895,16 +4940,24 @@ sealed class LiteRtEnvOptionTag {
   /// \internal This is for internal use only. Populated by
   /// LiteRtCreateEnvironment with the runtime's LITERT_RUNTIME_ABI_VERSION.
   static const kLiteRtEnvOptionTagRuntimeAbiVersion = 31;
+
+  /// External Vulkan handles for sharing a caller-managed Vulkan device/queue
+  /// (WARNING: Vulkan support is experimental).
   static const kLiteRtEnvOptionTagVulkanInstance = 32;
   static const kLiteRtEnvOptionTagVulkanPhysicalDevice = 33;
   static const kLiteRtEnvOptionTagVulkanDevice = 34;
   static const kLiteRtEnvOptionTagVulkanQueue = 35;
   static const kLiteRtEnvOptionTagVulkanQueueFamilyIndex = 36;
+
+  /// Internal use only. Virtual null tag for option that is not defined.
   static const kLiteRtEnvOptionTagNull = 255;
 }
 
+/// LiteRT Environment object. (litert_environment.h)
 typedef LiteRtEnvironment = ffi.Pointer<LiteRtEnvironmentT>;
 typedef LiteRtEnvironmentConst = ffi.Pointer<LiteRtEnvironmentT>;
+
+/// LiteRT EnvironmentOptions object. (litert_environment_options.h)
 typedef LiteRtEnvironmentOptions = ffi.Pointer<LiteRtEnvironmentOptionsT>;
 typedef LiteRtEnvironmentOptionsConst = ffi.Pointer<LiteRtEnvironmentOptionsT>;
 
@@ -3912,17 +4965,25 @@ final class LiteRtEnvironmentOptionsT extends ffi.Opaque {}
 
 final class LiteRtEnvironmentT extends ffi.Opaque {}
 
+/// Error reporter mode enum
 sealed class LiteRtErrorReporterMode {
+  /// No error reporting (errors are ignored)
   static const kLiteRtErrorReporterModeNone = 0;
+
+  /// Default stderr error reporter
   static const kLiteRtErrorReporterModeStderr = 1;
+
+  /// Buffer error reporter that collects errors for later retrieval
   static const kLiteRtErrorReporterModeBuffer = 2;
 }
 
+/// LiteRT Event object. (litert_event.h)
 typedef LiteRtEvent = ffi.Pointer<LiteRtEventT>;
 typedef LiteRtEventConst = ffi.Pointer<LiteRtEventT>;
 
 final class LiteRtEventT extends ffi.Opaque {}
 
+/// LINT.IfChange(event_type)
 sealed class LiteRtEventType {
   static const LiteRtEventTypeUnknown = 0;
   static const LiteRtEventTypeSyncFenceFd = 1;
@@ -3932,6 +4993,8 @@ sealed class LiteRtEventType {
   static const LiteRtEventTypeCustom = 5;
 }
 
+/// LiteRT ExternalLiteRtBufferContext object.
+/// (litert_external_litert_buffer_context.h)
 typedef LiteRtExternalLiteRtBufferContext =
     ffi.Pointer<LiteRtExternalLiteRtBufferContextT>;
 typedef LiteRtExternalLiteRtBufferContextConst =
@@ -3945,6 +5008,10 @@ typedef LiteRtFastRpcDeallocatorFunction =
     ffi.Void Function(ffi.Pointer<ffi.Void> fastrpc_buffer_addr);
 typedef DartLiteRtFastRpcDeallocatorFunction =
     void Function(ffi.Pointer<ffi.Void> fastrpc_buffer_addr);
+
+/// Callback function to resolve a builtin operator.
+/// The returned `TfLiteOperator` (if non-null) is owned by the caller and must
+/// outlive the `CompiledModel`(s) created with the associated options.
 typedef LiteRtFindBuiltinOpFunc =
     ffi.Pointer<ffi.NativeFunction<LiteRtFindBuiltinOpFuncFunction>>;
 typedef LiteRtFindBuiltinOpFuncFunction =
@@ -3959,6 +5026,10 @@ typedef DartLiteRtFindBuiltinOpFuncFunction =
       int op,
       int version,
     );
+
+/// Callback function to resolve a custom operator.
+/// The returned `TfLiteOperator` (if non-null) is owned by the caller and must
+/// outlive the `CompiledModel`(s) created with the associated options.
 typedef LiteRtFindCustomOpFunc =
     ffi.Pointer<ffi.NativeFunction<LiteRtFindCustomOpFuncFunction>>;
 typedef LiteRtFindCustomOpFuncFunction =
@@ -3973,6 +5044,8 @@ typedef DartLiteRtFindCustomOpFuncFunction =
       ffi.Pointer<ffi.Char> custom_op,
       int version,
     );
+
+/// Allows for compilation of GL types when OpenGl support is not available.
 typedef LiteRtGLenum = ffi.Uint32;
 typedef DartLiteRtGLenum = int;
 typedef LiteRtGLint = ffi.Int32;
@@ -3992,13 +5065,19 @@ typedef LiteRtGlTextureDeallocatorFunction =
 typedef DartLiteRtGlTextureDeallocatorFunction =
     void Function(ffi.Pointer<ffi.Void> gl_texture_addr);
 
+/// Backend option of GPU Accelerator.
+/// No need to specify on iOS or Metal since there is only one backend.
 sealed class LiteRtGpuBackend {
   static const kLiteRtGpuBackendAutomatic = 0;
   static const kLiteRtGpuBackendOpenCl = 1;
   static const kLiteRtGpuBackendWebGpu = 2;
+
+  /// Experimental, do not use.
   static const kLiteRtGpuBackendOpenGl = 3;
 }
 
+/// GPU HW Device ID. It could be specific HW object depends on the environment
+/// such as `WGPUDevice` in WebGPU.
 typedef LiteRtGpuDeviceId = ffi.Pointer<ffi.Void>;
 
 sealed class LiteRtGpuPriority {
@@ -4008,21 +5087,37 @@ sealed class LiteRtGpuPriority {
   static const kLiteRtGpuPriorityHigh = 3;
 }
 
+/// GPU HW Command Queue ID. It could be specific HW object depends on the
+/// environment such as `WGPUQueue` in WebGPU.
 typedef LiteRtGpuQueueId = ffi.Pointer<ffi.Void>;
 
+/// GPU Wait type on synchronous execution.
+/// Values are 1:1 mapping to GpuDelegateWaitType.
 sealed class LiteRtGpuWaitType {
+  /// Wait type will be automatically determined by the delegate.
   static const kLiteRtGpuWaitTypeDefault = 0;
+
+  /// Blocked waiting for GPU to finish.
   static const kLiteRtGpuWaitTypePassive = 1;
+
+  /// Active busy-waiting for GPU to finish.
   static const kLiteRtGpuWaitTypeActive = 2;
+
+  /// Do not wait for GPU to finish. Relies on other synchronization ways like
+  /// barriers or in-order queue. As it's for backward compatibility, not
+  /// recommended for new use cases. Use asynchronous execution mode instead.
   static const kLiteRtGpuWaitTypeDoNotWait = 3;
 }
 
+/// LINT.ThenChange(internal/litert_runtime_c_api.h:version_number)
 typedef LiteRtHostMemoryDeallocator =
     ffi.Pointer<ffi.NativeFunction<LiteRtHostMemoryDeallocatorFunction>>;
 typedef LiteRtHostMemoryDeallocatorFunction =
     ffi.Void Function(ffi.Pointer<ffi.Void> addr);
 typedef DartLiteRtHostMemoryDeallocatorFunction =
     void Function(ffi.Pointer<ffi.Void> addr);
+
+/// A bit field of `LiteRtHwAccelerators` values.
 typedef LiteRtHwAcceleratorSet = ffi.Int;
 typedef DartLiteRtHwAcceleratorSet = int;
 
@@ -4031,9 +5126,25 @@ sealed class LiteRtHwAccelerators {
   static const kLiteRtHwAcceleratorCpu = 1;
   static const kLiteRtHwAcceleratorGpu = 2;
   static const kLiteRtHwAcceleratorNpu = 4;
+
+  /// Force standard C compilers to use a signed 32-bit integer
+  /// as the underlying type for Rust `bindgen` compatibility.
   static const _kLiteRtHwAcceleratorNegativeDummy = -1;
 }
 
+/// Type-erased pointer to a versioned C ABI interface struct whose first member
+/// at byte offset 0 is `LiteRtAbiHeader abi_header` (see
+/// `c/internal/litert_abi_header.h`).
+///
+/// Examples of concrete interface structs passed via `LiteRtInterface`:
+/// - `const LiteRtDispatchInterface_V1*`
+/// - `const LiteRtCompilerPluginInterface_V1*`
+/// - `const LiteRtCustomTensorBufferHandlersDef_V1*`
+///
+/// The underlying struct may be statically allocated (e.g. `static const` in
+/// `.rodata`) or heap-allocated by the provider, as long as the provider manages
+/// its lifetime. `const` indicates that the caller treats the returned table as
+/// read-only and will not modify or free it.
 typedef LiteRtInterface = ffi.Pointer<ffi.Void>;
 typedef LiteRtIonDeallocator =
     ffi.Pointer<ffi.NativeFunction<LiteRtIonDeallocatorFunction>>;
@@ -4041,12 +5152,16 @@ typedef LiteRtIonDeallocatorFunction =
     ffi.Void Function(ffi.Pointer<ffi.Void> ion_buffer_addr);
 typedef DartLiteRtIonDeallocatorFunction =
     void Function(ffi.Pointer<ffi.Void> ion_buffer_addr);
+
+/// Opaque handle to a JIT compiled executable. (LiteRtJitExecutableT is
+/// intentionally left out as an opaque type)
 typedef LiteRtJitExecutable = ffi.Pointer<LiteRtJitExecutableT>;
 typedef LiteRtJitExecutableConst = ffi.Pointer<LiteRtJitExecutableT>;
 
 final class LiteRtJitExecutableT extends ffi.Opaque {}
 
 final class LiteRtLayout extends ffi.Struct {
+  /// Bitfield storage unit: bits \[6:0\] = rank, bit \[7\] = has_strides.
   @ffi.Uint32()
   external int rank_and_has_strides;
 
@@ -4057,6 +5172,7 @@ final class LiteRtLayout extends ffi.Struct {
   external ffi.Array<ffi.Uint32> strides;
 }
 
+/// LiteRT Logger object. (litert_logging.h)
 typedef LiteRtLogger = ffi.Pointer<LiteRtLoggerT>;
 typedef LiteRtLoggerConst = ffi.Pointer<LiteRtLoggerT>;
 
@@ -4069,6 +5185,10 @@ final class LiteRtMagicNumberConfig extends ffi.Struct {
   @ffi.Int64()
   external int target_number;
 
+  /// Prefix of signatures to update magic numbers. If null or empty, all
+  /// signatures will be updated.
+  /// This C string is owned by the user of LiteRT runtime and must outlive until
+  /// model is initialized.
   external ffi.Pointer<ffi.Char> signature_prefix;
 
   static ffi.Pointer<LiteRtMagicNumberConfig> $allocate(
@@ -4082,13 +5202,28 @@ final class LiteRtMagicNumberConfig extends ffi.Struct {
     ..ref.signature_prefix = signature_prefix;
 }
 
+/// Magic number replacement configs set as an option with a pointer to this
+/// structure.
 final class LiteRtMagicNumberConfigs extends ffi.Opaque {}
 
 final class LiteRtMagicNumberVerification extends ffi.Struct {
+  /// Signature with magic numbers replaced.
+  /// This C string is owned by the user of LiteRT runtime and must outlive until
+  /// model is initialized.
   external ffi.Pointer<ffi.Char> signature;
 
+  /// Signature to test against for verification.
+  /// This C string is owned by the user of LiteRT runtime and must outlive until
+  /// model is initialized.
   external ffi.Pointer<ffi.Char> test_signature;
 
+  /// Whether the ops of signature is a superset of the ops of test_signature.
+  /// If true, it verifies only if all ops in test_signature exists in the
+  /// signature in the same order and their operands are of the same shape
+  /// assuming that the extra ops manipulate the input/output tensors of larger
+  /// dimensions, but not to change the semantics of the graph.
+  /// If false, the test signature must be exactly the same to the signature in
+  /// all aspects including # of tensors, # of ops, and their shapes.
   @ffi.Bool()
   external bool is_superset;
 
@@ -4105,6 +5240,8 @@ final class LiteRtMagicNumberVerification extends ffi.Struct {
 
 final class LiteRtMagicNumberVerifications extends ffi.Opaque {}
 
+/// C-compatible version of 'tflite::profiling::memory::MemoryUsage'
+/// We define a C struct that matches the memory layout of the C++ one.
 final class LiteRtMemoryUsage extends ffi.Struct {
   @ffi.Size()
   external int total_allocated_bytes;
@@ -4139,15 +5276,20 @@ final class LiteRtMetric extends ffi.Struct {
   external LiteRtAny value;
 }
 
+/// LiteRT Metrics object. (litert_metrics.h)
 typedef LiteRtMetrics = ffi.Pointer<LiteRtMetricsT>;
 typedef LiteRtMetricsConst = ffi.Pointer<LiteRtMetricsT>;
 
 final class LiteRtMetricsT extends ffi.Opaque {}
 
+/// A collection of subgraph + metadata + signature.  (litert_model.h)
 typedef LiteRtModel = ffi.Pointer<LiteRtModelT>;
 typedef LiteRtModelConst = ffi.Pointer<LiteRtModelT>;
 
+/// Options for model serialization.
 final class LiteRtModelSerializationOptions extends ffi.Struct {
+  /// Alignment for bytecode assets that are appended to the model.
+  /// Alignment is enforced relative to the first byte of the flatbuffer.
   @ffi.Size()
   external int bytecode_alignment;
 
@@ -4161,222 +5303,615 @@ final class LiteRtModelSerializationOptions extends ffi.Struct {
 
 final class LiteRtModelT extends ffi.Opaque {}
 
+/// Operations/nodes of the model's graph. (litert_model.h)
 typedef LiteRtOp = ffi.Pointer<LiteRtOpT>;
 
+/// LINT.IfChange(op_codes)
 sealed class LiteRtOpCode {
+  /// kTfLiteBuiltinAdd
   static const kLiteRtOpCodeTflAdd = 0;
+
+  /// kTfLiteBuiltinAveragePool2d
   static const kLiteRtOpCodeTflAveragePool2d = 1;
+
+  /// kTfLiteBuiltinConcatenation
   static const kLiteRtOpCodeTflConcatenation = 2;
+
+  /// kTfLiteBuiltinConv2d
   static const kLiteRtOpCodeTflConv2d = 3;
+
+  /// kTfLiteBuiltinDepthwiseConv2d
   static const kLiteRtOpCodeTflDepthwiseConv2d = 4;
+
+  /// kTfLiteBuiltinDepthToSpace
   static const kLiteRtOpCodeTflDepthToSpace = 5;
+
+  /// kTfLiteBuiltinDequantize
   static const kLiteRtOpCodeTflDequantize = 6;
+
+  /// kTfLiteBuiltinEmbeddingLookup
   static const kLiteRtOpCodeTflEmbeddingLookup = 7;
+
+  /// kTfLiteBuiltinFloor
   static const kLiteRtOpCodeTflFloor = 8;
+
+  /// kTfLiteBuiltinFullyConnected
   static const kLiteRtOpCodeTflFullyConnected = 9;
+
+  /// kTfLiteBuiltinHashtableLookup
   static const kLiteRtOpCodeTflHashtableLookup = 10;
+
+  /// kTfLiteBuiltinL2Normalization
   static const kLiteRtOpCodeTflL2Normalization = 11;
+
+  /// kTfLiteBuiltinL2Pool2d
   static const kLiteRtOpCodeTflL2Pool2d = 12;
   static const kLiteRtOpCodeTflLocalResponseNormalization = 13;
+
+  /// kTfLiteBuiltinLogistic
   static const kLiteRtOpCodeTflLogistic = 14;
+
+  /// kTfLiteBuiltinLshProjection
   static const kLiteRtOpCodeTflLshProjection = 15;
+
+  /// kTfLiteBuiltinLstm
   static const kLiteRtOpCodeTflLstm = 16;
+
+  /// kTfLiteBuiltinMaxPool2d
   static const kLiteRtOpCodeTflMaxPool2d = 17;
+
+  /// kTfLiteBuiltinMul
   static const kLiteRtOpCodeTflMul = 18;
+
+  /// kTfLiteBuiltinRelu
   static const kLiteRtOpCodeTflRelu = 19;
+
+  /// kTfLiteBuiltinReluN1To1
   static const kLiteRtOpCodeTflReluN1To1 = 20;
+
+  /// kTfLiteBuiltinRelu6
   static const kLiteRtOpCodeTflRelu6 = 21;
+
+  /// kTfLiteBuiltinReshape
   static const kLiteRtOpCodeTflReshape = 22;
+
+  /// kTfLiteBuiltinResizeBilinear
   static const kLiteRtOpCodeTflResizeBilinear = 23;
+
+  /// kTfLiteBuiltinRnn
   static const kLiteRtOpCodeTflRnn = 24;
+
+  /// kTfLiteBuiltinSoftmax
   static const kLiteRtOpCodeTflSoftmax = 25;
+
+  /// kTfLiteBuiltinSpaceToDepth
   static const kLiteRtOpCodeTflSpaceToDepth = 26;
+
+  /// kTfLiteBuiltinSvdf
   static const kLiteRtOpCodeTflSvdf = 27;
+
+  /// kTfLiteBuiltinTanh
   static const kLiteRtOpCodeTflTanh = 28;
+
+  /// kTfLiteBuiltinConcatEmbeddings
   static const kLiteRtOpCodeTflConcatEmbeddings = 29;
+
+  /// kTfLiteBuiltinSkipGram
   static const kLiteRtOpCodeTflSkipGram = 30;
+
+  /// kTfLiteBuiltinCall
   static const kLiteRtOpCodeTflCall = 31;
+
+  /// kTfLiteBuiltinCustom
   static const kLiteRtOpCodeTflCustom = 32;
   static const kLiteRtOpCodeTflEmbeddingLookupSparse = 33;
+
+  /// kTfLiteBuiltinPad
   static const kLiteRtOpCodeTflPad = 34;
   static const kLiteRtOpCodeTflUnidirectionalSequenceRnn = 35;
+
+  /// kTfLiteBuiltinGather
   static const kLiteRtOpCodeTflGather = 36;
+
+  /// kTfLiteBuiltinBatchToSpaceNd
   static const kLiteRtOpCodeTflBatchToSpaceNd = 37;
+
+  /// kTfLiteBuiltinSpaceToBatchNd
   static const kLiteRtOpCodeTflSpaceToBatchNd = 38;
+
+  /// kTfLiteBuiltinTranspose
   static const kLiteRtOpCodeTflTranspose = 39;
+
+  /// kTfLiteBuiltinMean
   static const kLiteRtOpCodeTflMean = 40;
+
+  /// kTfLiteBuiltinSub
   static const kLiteRtOpCodeTflSub = 41;
+
+  /// kTfLiteBuiltinDiv
   static const kLiteRtOpCodeTflDiv = 42;
+
+  /// kTfLiteBuiltinSqueeze
   static const kLiteRtOpCodeTflSqueeze = 43;
   static const kLiteRtOpCodeTflUnidirectionalSequenceLstm = 44;
+
+  /// kTfLiteBuiltinStridedSlice
   static const kLiteRtOpCodeTflStridedSlice = 45;
   static const kLiteRtOpCodeTflBidirectionalSequenceRnn = 46;
+
+  /// kTfLiteBuiltinExp
   static const kLiteRtOpCodeTflExp = 47;
+
+  /// kTfLiteBuiltinTopkV2
   static const kLiteRtOpCodeTflTopkV2 = 48;
+
+  /// kTfLiteBuiltinSplit
   static const kLiteRtOpCodeTflSplit = 49;
+
+  /// kTfLiteBuiltinLogSoftmax
   static const kLiteRtOpCodeTflLogSoftmax = 50;
+
+  /// kTfLiteBuiltinDelegate
   static const kLiteRtOpCodeTflDelegate = 51;
   static const kLiteRtOpCodeTflBidirectionalSequenceLstm = 52;
+
+  /// kTfLiteBuiltinCast
   static const kLiteRtOpCodeTflCast = 53;
+
+  /// kTfLiteBuiltinPrelu
   static const kLiteRtOpCodeTflPrelu = 54;
+
+  /// kTfLiteBuiltinMaximum
   static const kLiteRtOpCodeTflMaximum = 55;
+
+  /// kTfLiteBuiltinArgMax
   static const kLiteRtOpCodeTflArgMax = 56;
+
+  /// kTfLiteBuiltinMinimum
   static const kLiteRtOpCodeTflMinimum = 57;
+
+  /// kTfLiteBuiltinLess
   static const kLiteRtOpCodeTflLess = 58;
+
+  /// kTfLiteBuiltinNeg
   static const kLiteRtOpCodeTflNeg = 59;
+
+  /// kTfLiteBuiltinPadv2
   static const kLiteRtOpCodeTflPadv2 = 60;
+
+  /// kTfLiteBuiltinGreater
   static const kLiteRtOpCodeTflGreater = 61;
+
+  /// kTfLiteBuiltinGreaterEqual
   static const kLiteRtOpCodeTflGreaterEqual = 62;
+
+  /// kTfLiteBuiltinLessEqual
   static const kLiteRtOpCodeTflLessEqual = 63;
+
+  /// kTfLiteBuiltinSelect
   static const kLiteRtOpCodeTflSelect = 64;
+
+  /// kTfLiteBuiltinSlice
   static const kLiteRtOpCodeTflSlice = 65;
+
+  /// kTfLiteBuiltinSin
   static const kLiteRtOpCodeTflSin = 66;
+
+  /// kTfLiteBuiltinTransposeConv
   static const kLiteRtOpCodeTflTransposeConv = 67;
+
+  /// kTfLiteBuiltinSparseToDense
   static const kLiteRtOpCodeTflSparseToDense = 68;
+
+  /// kTfLiteBuiltinTile
   static const kLiteRtOpCodeTflTile = 69;
+
+  /// kTfLiteBuiltinExpandDims
   static const kLiteRtOpCodeTflExpandDims = 70;
+
+  /// kTfLiteBuiltinEqual
   static const kLiteRtOpCodeTflEqual = 71;
+
+  /// kTfLiteBuiltinNotEqual
   static const kLiteRtOpCodeTflNotEqual = 72;
+
+  /// kTfLiteBuiltinLog
   static const kLiteRtOpCodeTflLog = 73;
+
+  /// kTfLiteBuiltinSum
   static const kLiteRtOpCodeTflSum = 74;
+
+  /// kTfLiteBuiltinSqrt
   static const kLiteRtOpCodeTflSqrt = 75;
+
+  /// kTfLiteBuiltinRsqrt
   static const kLiteRtOpCodeTflRsqrt = 76;
+
+  /// kTfLiteBuiltinShape
   static const kLiteRtOpCodeTflShape = 77;
+
+  /// kTfLiteBuiltinPow
   static const kLiteRtOpCodeTflPow = 78;
+
+  /// kTfLiteBuiltinArgMin
   static const kLiteRtOpCodeTflArgMin = 79;
+
+  /// kTfLiteBuiltinFakeQuant
   static const kLiteRtOpCodeTflFakeQuant = 80;
+
+  /// kTfLiteBuiltinReduceProd
   static const kLiteRtOpCodeTflReduceProd = 81;
+
+  /// kTfLiteBuiltinReduceMax
   static const kLiteRtOpCodeTflReduceMax = 82;
+
+  /// kTfLiteBuiltinPack
   static const kLiteRtOpCodeTflPack = 83;
+
+  /// kTfLiteBuiltinLogicalOr
   static const kLiteRtOpCodeTflLogicalOr = 84;
+
+  /// kTfLiteBuiltinOneHot
   static const kLiteRtOpCodeTflOneHot = 85;
+
+  /// kTfLiteBuiltinLogicalAnd
   static const kLiteRtOpCodeTflLogicalAnd = 86;
+
+  /// kTfLiteBuiltinLogicalNot
   static const kLiteRtOpCodeTflLogicalNot = 87;
+
+  /// kTfLiteBuiltinUnpack
   static const kLiteRtOpCodeTflUnpack = 88;
+
+  /// kTfLiteBuiltinReduceMin
   static const kLiteRtOpCodeTflReduceMin = 89;
+
+  /// kTfLiteBuiltinFloorDiv
   static const kLiteRtOpCodeTflFloorDiv = 90;
+
+  /// kTfLiteBuiltinReduceAny
   static const kLiteRtOpCodeTflReduceAny = 91;
+
+  /// kTfLiteBuiltinSquare
   static const kLiteRtOpCodeTflSquare = 92;
+
+  /// kTfLiteBuiltinZerosLike
   static const kLiteRtOpCodeTflZerosLike = 93;
+
+  /// kTfLiteBuiltinFill
   static const kLiteRtOpCodeTflFill = 94;
+
+  /// kTfLiteBuiltinFloorMod
   static const kLiteRtOpCodeTflFloorMod = 95;
+
+  /// kTfLiteBuiltinRange
   static const kLiteRtOpCodeTflRange = 96;
   static const kLiteRtOpCodeTflResizeNearestNeighbor = 97;
+
+  /// kTfLiteBuiltinLeakyRelu
   static const kLiteRtOpCodeTflLeakyRelu = 98;
+
+  /// kTfLiteBuiltinSquaredDifference
   static const kLiteRtOpCodeTflSquaredDifference = 99;
+
+  /// kTfLiteBuiltinMirrorPad
   static const kLiteRtOpCodeTflMirrorPad = 100;
+
+  /// kTfLiteBuiltinAbs
   static const kLiteRtOpCodeTflAbs = 101;
+
+  /// kTfLiteBuiltinSplitV
   static const kLiteRtOpCodeTflSplitV = 102;
+
+  /// kTfLiteBuiltinUnique
   static const kLiteRtOpCodeTflUnique = 103;
+
+  /// kTfLiteBuiltinCeil
   static const kLiteRtOpCodeTflCeil = 104;
+
+  /// kTfLiteBuiltinReverseV2
   static const kLiteRtOpCodeTflReverseV2 = 105;
+
+  /// kTfLiteBuiltinAddN
   static const kLiteRtOpCodeTflAddN = 106;
+
+  /// kTfLiteBuiltinGatherNd
   static const kLiteRtOpCodeTflGatherNd = 107;
+
+  /// kTfLiteBuiltinCos
   static const kLiteRtOpCodeTflCos = 108;
+
+  /// kTfLiteBuiltinWhere
   static const kLiteRtOpCodeTflWhere = 109;
+
+  /// kTfLiteBuiltinRank
   static const kLiteRtOpCodeTflRank = 110;
+
+  /// kTfLiteBuiltinElu
   static const kLiteRtOpCodeTflElu = 111;
+
+  /// kTfLiteBuiltinReverseSequence
   static const kLiteRtOpCodeTflReverseSequence = 112;
+
+  /// kTfLiteBuiltinMatrixDiag
   static const kLiteRtOpCodeTflMatrixDiag = 113;
+
+  /// kTfLiteBuiltinQuantize
   static const kLiteRtOpCodeTflQuantize = 114;
+
+  /// kTfLiteBuiltinMatrixSetDiag
   static const kLiteRtOpCodeTflMatrixSetDiag = 115;
+
+  /// kTfLiteBuiltinRound
   static const kLiteRtOpCodeTflRound = 116;
+
+  /// kTfLiteBuiltinHardSwish
   static const kLiteRtOpCodeTflHardSwish = 117;
+
+  /// kTfLiteBuiltinIf
   static const kLiteRtOpCodeTflIf = 118;
+
+  /// kTfLiteBuiltinWhile
   static const kLiteRtOpCodeTflWhile = 119;
   static const kLiteRtOpCodeTflNonMaxSuppressionV4 = 120;
   static const kLiteRtOpCodeTflNonMaxSuppressionV5 = 121;
+
+  /// kTfLiteBuiltinScatterNd
   static const kLiteRtOpCodeTflScatterNd = 122;
+
+  /// kTfLiteBuiltinSelectV2
   static const kLiteRtOpCodeTflSelectV2 = 123;
+
+  /// kTfLiteBuiltinDensify
   static const kLiteRtOpCodeTflDensify = 124;
+
+  /// kTfLiteBuiltinSegmentSum
   static const kLiteRtOpCodeTflSegmentSum = 125;
+
+  /// kTfLiteBuiltinBatchMatmul
   static const kLiteRtOpCodeTflBatchMatmul = 126;
   static const kLiteRtOpCodeTflPlaceholderForGreaterOpCodeTfls = 127;
+
+  /// kTfLiteBuiltinCumsum
   static const kLiteRtOpCodeTflCumsum = 128;
+
+  /// kTfLiteBuiltinCallOnce
   static const kLiteRtOpCodeTflCallOnce = 129;
+
+  /// kTfLiteBuiltinBroadcastTo
   static const kLiteRtOpCodeTflBroadcastTo = 130;
+
+  /// kTfLiteBuiltinRfft2d
   static const kLiteRtOpCodeTflRfft2d = 131;
+
+  /// kTfLiteBuiltinConv3d
   static const kLiteRtOpCodeTflConv3d = 132;
+
+  /// kTfLiteBuiltinImag
   static const kLiteRtOpCodeTflImag = 133;
+
+  /// kTfLiteBuiltinReal
   static const kLiteRtOpCodeTflReal = 134;
+
+  /// kTfLiteBuiltinComplexAbs
   static const kLiteRtOpCodeTflComplexAbs = 135;
+
+  /// kTfLiteBuiltinHashtable
   static const kLiteRtOpCodeTflHashtable = 136;
+
+  /// kTfLiteBuiltinHashtableFind
   static const kLiteRtOpCodeTflHashtableFind = 137;
+
+  /// kTfLiteBuiltinHashtableImport
   static const kLiteRtOpCodeTflHashtableImport = 138;
+
+  /// kTfLiteBuiltinHashtableSize
   static const kLiteRtOpCodeTflHashtableSize = 139;
+
+  /// kTfLiteBuiltinReduceAll
   static const kLiteRtOpCodeTflReduceAll = 140;
+
+  /// kTfLiteBuiltinConv3dTranspose
   static const kLiteRtOpCodeTflConv3dTranspose = 141;
+
+  /// kTfLiteBuiltinVarHandle
   static const kLiteRtOpCodeTflVarHandle = 142;
+
+  /// kTfLiteBuiltinReadVariable
   static const kLiteRtOpCodeTflReadVariable = 143;
+
+  /// kTfLiteBuiltinAssignVariable
   static const kLiteRtOpCodeTflAssignVariable = 144;
+
+  /// kTfLiteBuiltinBroadcastArgs
   static const kLiteRtOpCodeTflBroadcastArgs = 145;
   static const kLiteRtOpCodeTflRandomStandardNormal = 146;
+
+  /// kTfLiteBuiltinBucketize
   static const kLiteRtOpCodeTflBucketize = 147;
+
+  /// kTfLiteBuiltinRandomUniform
   static const kLiteRtOpCodeTflRandomUniform = 148;
+
+  /// kTfLiteBuiltinMultinomial
   static const kLiteRtOpCodeTflMultinomial = 149;
+
+  /// kTfLiteBuiltinGelu
   static const kLiteRtOpCodeTflGelu = 150;
+
+  /// kTfLiteBuiltinDynamicUpdateSlice
   static const kLiteRtOpCodeTflDynamicUpdateSlice = 151;
+
+  /// kTfLiteBuiltinRelu0To1
   static const kLiteRtOpCodeTflRelu0To1 = 152;
   static const kLiteRtOpCodeTflUnsortedSegmentProd = 153;
+
+  /// kTfLiteBuiltinUnsortedSegmentMax
   static const kLiteRtOpCodeTflUnsortedSegmentMax = 154;
+
+  /// kTfLiteBuiltinUnsortedSegmentSum
   static const kLiteRtOpCodeTflUnsortedSegmentSum = 155;
+
+  /// kTfLiteBuiltinAtan2
   static const kLiteRtOpCodeTflAtan2 = 156;
+
+  /// kTfLiteBuiltinUnsortedSegmentMin
   static const kLiteRtOpCodeTflUnsortedSegmentMin = 157;
+
+  /// kTfLiteBuiltinSign
   static const kLiteRtOpCodeTflSign = 158;
+
+  /// kTfLiteBuiltinBitcast
   static const kLiteRtOpCodeTflBitcast = 159;
+
+  /// kTfLiteBuiltinBitwiseXor
   static const kLiteRtOpCodeTflBitwiseXor = 160;
+
+  /// kTfLiteBuiltinRightShift
   static const kLiteRtOpCodeTflRightShift = 161;
+
+  /// kTfLiteBuiltinStablehloLogistic
   static const kLiteRtOpCodeShloLogistic = 162;
+
+  /// kTfLiteBuiltinStablehloAdd
   static const kLiteRtOpCodeShloAdd = 163;
+
+  /// kTfLiteBuiltinStablehloDivide
   static const kLiteRtOpCodeShloDivide = 164;
+
+  /// kTfLiteBuiltinStablehloMultiply
   static const kLiteRtOpCodeShloMultiply = 165;
+
+  /// kTfLiteBuiltinStablehloMaximum
   static const kLiteRtOpCodeShloMaximum = 166;
+
+  /// kTfLiteBuiltinStablehloReshape
   static const kLiteRtOpCodeShloReshape = 167;
+
+  /// kTfLiteBuiltinStablehloClamp
   static const kLiteRtOpCodeShloClamp = 168;
+
+  /// kTfLiteBuiltinStablehloConcatenate
   static const kLiteRtOpCodeShloConcatenate = 169;
   static const kLiteRtOpCodeShloBroadcastInDim = 170;
+
+  /// kTfLiteBuiltinStablehloConvolution
   static const kLiteRtOpCodeShloConvolution = 171;
+
+  /// kTfLiteBuiltinStablehloSlice
   static const kLiteRtOpCodeShloSlice = 172;
+
+  /// kTfLiteBuiltinStablehloCustomCall
   static const kLiteRtOpCodeShloCustomCall = 173;
+
+  /// kTfLiteBuiltinStablehloReduce
   static const kLiteRtOpCodeShloReduce = 174;
+
+  /// kTfLiteBuiltinStablehloAbs
   static const kLiteRtOpCodeShloAbs = 175;
+
+  /// kTfLiteBuiltinStablehloAnd
   static const kLiteRtOpCodeShloAnd = 176;
+
+  /// kTfLiteBuiltinStablehloCosine
   static const kLiteRtOpCodeShloCosine = 177;
+
+  /// kTfLiteBuiltinStablehloExponential
   static const kLiteRtOpCodeShloExponential = 178;
+
+  /// kTfLiteBuiltinStablehloFloor
   static const kLiteRtOpCodeShloFloor = 179;
+
+  /// kTfLiteBuiltinStablehloLog
   static const kLiteRtOpCodeShloLog = 180;
+
+  /// kTfLiteBuiltinStablehloMinimum
   static const kLiteRtOpCodeShloMinimum = 181;
+
+  /// kTfLiteBuiltinStablehloNegate
   static const kLiteRtOpCodeShloNegate = 182;
+
+  /// kTfLiteBuiltinStablehloOr
   static const kLiteRtOpCodeShloOr = 183;
+
+  /// kTfLiteBuiltinStablehloPower
   static const kLiteRtOpCodeShloPower = 184;
+
+  /// kTfLiteBuiltinStablehloRemainder
   static const kLiteRtOpCodeShloRemainder = 185;
+
+  /// kTfLiteBuiltinStablehloRsqrt
   static const kLiteRtOpCodeShloRsqrt = 186;
+
+  /// kTfLiteBuiltinStablehloSelect
   static const kLiteRtOpCodeShloSelect = 187;
+
+  /// kTfLiteBuiltinStablehloSubtract
   static const kLiteRtOpCodeShloSubtract = 188;
+
+  /// kTfLiteBuiltinStablehloTanh
   static const kLiteRtOpCodeShloTanh = 189;
+
+  /// kTfLiteBuiltinStablehloScatter
   static const kLiteRtOpCodeShloScatter = 190;
+
+  /// kTfLiteBuiltinStablehloCompare
   static const kLiteRtOpCodeShloCompare = 191;
+
+  /// kTfLiteBuiltinStablehloConvert
   static const kLiteRtOpCodeShloConvert = 192;
+
+  /// kTfLiteBuiltinStablehloDynamicSlice
   static const kLiteRtOpCodeShloDynamicSlice = 193;
   static const kLiteRtOpCodeShloDynamicUpdateSlice = 194;
+
+  /// kTfLiteBuiltinStablehloPad
   static const kLiteRtOpCodeShloPad = 195;
+
+  /// kTfLiteBuiltinStablehloIota
   static const kLiteRtOpCodeShloIota = 196;
+
+  /// kTfLiteBuiltinStablehloDotGeneral
   static const kLiteRtOpCodeShloGeneral = 197;
+
+  /// kTfLiteBuiltinStablehloReduceWindow
   static const kLiteRtOpCodeShloWindow = 198;
+
+  /// kTfLiteBuiltinStablehloSort
   static const kLiteRtOpCodeShloSort = 199;
+
+  /// kTfLiteBuiltinStablehloWhile
   static const kLiteRtOpCodeShloWhile = 200;
+
+  /// kTfLiteBuiltinStablehloGather
   static const kLiteRtOpCodeShloGather = 201;
+
+  /// kTfLiteBuiltinStablehloTranspose
   static const kLiteRtOpCodeShloTranspose = 202;
+
+  /// kTfLiteBuiltinDilate
   static const kLiteRtOpCodeTflDilate = 203;
   static const kLiteRtOpCodeShloRngBitGenerator = 204;
+
+  /// kTfLiteBuiltinReduceWindow
   static const kLiteRtOpCodeTflReduceWindow = 205;
+
+  /// kTfLiteBuiltinStablehloComposite
   static const kLiteRtOpCodeShloComposite = 206;
+
+  /// kTfLiteBuiltinStablehloShiftLeft
   static const kLiteRtOpCodeShloShiftLeft = 207;
+
+  /// kTfLiteBuiltinStablehloCbrt
   static const kLiteRtOpCodeShloCbrt = 208;
+
+  /// kTfLiteBuiltinStablehloCase
   static const kLiteRtOpCodeShloCase = 209;
 }
 
 typedef LiteRtOpConst = ffi.Pointer<LiteRtOpT>;
+
+/// Append only list of ops.  (litert_model.h)
 typedef LiteRtOpList = ffi.Pointer<LiteRtOpListT>;
 typedef LiteRtOpListConst = ffi.Pointer<LiteRtOpListT>;
 
@@ -4384,8 +5919,13 @@ final class LiteRtOpListT extends ffi.Opaque {}
 
 final class LiteRtOpT extends ffi.Opaque {}
 
+/// A linked list of type erased opaque options. These are added to the
+/// LiteRtOptions object. (litert_opaque_options.h)
 typedef LiteRtOpaqueOptions = ffi.Pointer<LiteRtOpaqueOptionsT>;
 typedef LiteRtOpaqueOptionsConst = ffi.Pointer<LiteRtOpaqueOptionsT>;
+
+/// A hash function that takes the payload data as input and returns a 64-bit
+/// hash.
 typedef LiteRtOpaqueOptionsHashFunc =
     ffi.Pointer<ffi.NativeFunction<LiteRtOpaqueOptionsHashFuncFunction>>;
 typedef LiteRtOpaqueOptionsHashFuncFunction =
@@ -4401,13 +5941,22 @@ typedef LiteRtOpenClDeallocatorFunction =
     ffi.Void Function(ffi.Pointer<ffi.Void> opencl_buffer_addr);
 typedef DartLiteRtOpenClDeallocatorFunction =
     void Function(ffi.Pointer<ffi.Void> opencl_buffer_addr);
+
+/// The compilation options for the LiteRtCompiledModel. (litert_options.h)
 typedef LiteRtOptions = ffi.Pointer<LiteRtOptionsT>;
 typedef LiteRtOptionsConst = ffi.Pointer<LiteRtOptionsT>;
 
 final class LiteRtOptionsT extends ffi.Opaque {}
 
+/// For indexing into LiteRT collections or counting LiteRT things.
 typedef LiteRtParamIndex = ffi.Size;
 typedef DartLiteRtParamIndex = int;
+
+/// Function pointer type for a rewrite pattern (also known as a transformation).
+/// A LiteRtPatternFn takes a LiteRtCompilerContext, an LiteRtBuilder and an
+/// LiteRtOp instance. It can analyze the OP and use the builder to modify
+/// the graph, for example, by replacing the OP with a sequence of other
+/// operations.
 typedef LiteRtPatternFn =
     ffi.Pointer<ffi.NativeFunction<LiteRtPatternFnFunction>>;
 typedef LiteRtPatternFnFunction =
@@ -4422,23 +5971,58 @@ typedef DartLiteRtPatternFnFunction =
       LiteRtBuilder builder,
       LiteRtOp op,
     );
+
+/// LiteRT Profiler object. (litert_profiler.h)
 typedef LiteRtProfiler = ffi.Pointer<LiteRtProfilerT>;
 typedef LiteRtProfilerConst = ffi.Pointer<LiteRtProfilerT>;
 
+/// C-compatible version of 'tflite::Profiler::EventType'
 sealed class LiteRtProfilerEventType {
+  /// Default event type, the metadata field has no special significance.
   static const DEFAULT = 1;
+
+  /// The event is an operator invocation and the event_metadata field is the
+  /// index of operator node.
   static const OPERATOR_INVOKE_EVENT = 2;
+
+  /// The event is an invocation for an internal operator of a TFLite delegate.
+  /// The event_metadata field is the index of operator node that's specific to
+  /// the delegate.
   static const DELEGATE_OPERATOR_INVOKE_EVENT = 4;
+
+  /// A delegate op invoke event that profiles a delegate op in the
+  /// Operator-wise Profiling section and not in the Delegate internal section.
   static const DELEGATE_PROFILED_OPERATOR_INVOKE_EVENT = 8;
+
+  /// The event is a recording of runtime instrumentation such as the overall
+  /// TFLite runtime status, the TFLite delegate status (if a delegate
+  /// is applied), and the overall model inference latency etc.
+  /// Note, the delegate status and overall status are stored as separate
+  /// event_metadata fields. In particular, the delegate status is encoded
+  /// as DelegateStatus::full_status().
   static const GENERAL_RUNTIME_INSTRUMENTATION_EVENT = 16;
+
+  /// Telemetry events. Users and code instrumentations should invoke Telemetry
+  /// calls instead of using the following types directly.
+  /// See experimental/telemetry:profiler for definition of each metadata.
+  ///
+  /// A telemetry event that reports model and interpreter level events.
   static const TELEMETRY_EVENT = 32;
+
+  /// A telemetry event that reports model and interpreter level settings.
   static const TELEMETRY_REPORT_SETTINGS = 64;
+
+  /// A telemetry event that reports delegate level events.
   static const TELEMETRY_DELEGATE_EVENT = 128;
+
+  /// A telemetry event that reports delegate settings.
   static const TELEMETRY_DELEGATE_REPORT_SETTINGS = 256;
 }
 
 final class LiteRtProfilerT extends ffi.Opaque {}
 
+/// Schema for tensors quantized across blocks of fixed size.
+///
 /// @note This concrete type is part of the public API and is ABI stable.
 final class LiteRtQuantizationBlockWise extends ffi.Struct {
   external LiteRtTensor scales;
@@ -4459,6 +6043,8 @@ final class LiteRtQuantizationBlockWise extends ffi.Struct {
     ..ref.block_size = block_size;
 }
 
+/// Schema for tensors quantized with one set of q-params per channel.
+///
 /// @note This concrete type is part of the public API and is ABI stable.
 final class LiteRtQuantizationPerChannel extends ffi.Struct {
   @ffi.Int32()
@@ -4484,11 +6070,15 @@ final class LiteRtQuantizationPerChannel extends ffi.Struct {
     ..ref.zero_points = zero_points;
 }
 
+/// Schema for tensors quantized with one set of q-params.
+///
 /// @note This concrete type is part of the public API and is ABI stable.
 final class LiteRtQuantizationPerTensor extends ffi.Struct {
+  /// Scaling factor.
   @ffi.Float()
   external double scale;
 
+  /// The value that float:0 maps to in q-space.
   @ffi.Int64()
   external int zero_point;
 
@@ -4501,11 +6091,21 @@ final class LiteRtQuantizationPerTensor extends ffi.Struct {
     ..ref.zero_point = zero_point;
 }
 
+/// The identifier for quantization scheme type union.
+///
 /// @note This concrete type is part of the public API and is ABI stable.
+/// LINT.IfChange(quantization_type_id)
 sealed class LiteRtQuantizationTypeId {
+  /// Tag for tensors without quantization.
   static const kLiteRtQuantizationNone = 0;
+
+  /// Basic quantization, one set of q-params per tensor.
   static const kLiteRtQuantizationPerTensor = 1;
+
+  /// Q-params for each element across a single dimension.
   static const kLiteRtQuantizationPerChannel = 2;
+
+  /// \[NOT IMPLEMENTED YET\] Q-params across blocks of fixed size (e.g. 2048).
   static const kLiteRtQuantizationBlockWise = 3;
 }
 
@@ -4513,12 +6113,25 @@ sealed class LiteRtQuantizationTypeId {
 ///
 /// @note This concrete type is part of the public API and is ABI stable.
 final class LiteRtRankedTensorType extends ffi.Struct {
+  /// The primitive element type of the constituent data.
   @ffi.UnsignedInt()
   external int element_type;
 
+  /// Shape information.
   external LiteRtLayout layout;
 }
 
+/// Scheduling information associated with an inference request. This data is
+/// passed from application code through LiteRT to vendor delegates (e.g. NPU
+/// dispatch implementations).
+///
+/// Fields are considered set if the corresponding bit is present in
+/// `fields_mask`.
+///
+/// This is reserved for 1P access only (Android NPU Manager).
+///
+/// Note: This concrete type is shared with LiteRT runtime and Dispatch APIs. So
+/// it must be ABI stable.
 final class LiteRtSchedulingInfo extends ffi.Struct {
   @ffi.Uint32()
   external int fields_mask;
@@ -4526,15 +6139,23 @@ final class LiteRtSchedulingInfo extends ffi.Struct {
   @ffi.Int32()
   external int original_uid;
 
+  /// Null-terminated debug feature string, e.g.
+  /// "com.android.aicore.text_summarization".
   external ffi.Pointer<ffi.Char> debug_feature_id;
 
+  /// Priority in \[kLiteRtSchedulingInfoJobPriorityHighest,
+  /// kLiteRtSchedulingInfoJobPriorityLowest\], where smaller values indicate
+  /// higher priority.
   @ffi.Int32()
   external int job_priority;
 
+  /// Raw 16-byte UUID identifying a related scheduling group.
   @ffi.Array.multi([16])
   external ffi.Array<ffi.Uint8> group_id;
 }
 
+/// Bitmask values describing which fields in `LiteRtSchedulingInfo` are
+/// explicitly provided.
 sealed class LiteRtSchedulingInfoField {
   static const kLiteRtSchedulingInfoFieldOriginalUid = 1;
   static const kLiteRtSchedulingInfoFieldDebugFeatureId = 2;
@@ -4543,17 +6164,22 @@ sealed class LiteRtSchedulingInfoField {
 }
 
 sealed class LiteRtSchedulingJobPriority {
+  /// Lower numeric values indicate higher priority.
   static const kLiteRtSchedulingInfoJobPriorityHighest = 0;
   static const kLiteRtSchedulingInfoJobPriorityLowest = 1000;
 }
 
+/// Signature of the model.  (litert_model.h)
 typedef LiteRtSignature = ffi.Pointer<LiteRtSignatureT>;
 typedef LiteRtSignatureConst = ffi.Pointer<LiteRtSignatureT>;
 
 final class LiteRtSignatureT extends ffi.Opaque {}
 
+/// LINT.IfChange(status_codes)
 sealed class LiteRtStatus {
   static const kLiteRtStatusOk = 0;
+
+  /// Generic errors.
   static const kLiteRtStatusErrorInvalidArgument = 1;
   static const kLiteRtStatusErrorMemoryAllocationFailure = 2;
   static const kLiteRtStatusErrorRuntimeFailure = 3;
@@ -4565,43 +6191,65 @@ sealed class LiteRtStatus {
   static const kLiteRtStatusErrorUnknown = 9;
   static const kLiteRtStatusErrorAlreadyExists = 10;
   static const kLiteRtStatusErrorFailedPrecondition = 11;
+
+  /// Inference progression errors.
   static const kLiteRtStatusCancelled = 100;
+
+  /// File and loading related errors.
   static const kLiteRtStatusErrorFileIO = 500;
   static const kLiteRtStatusErrorInvalidFlatbuffer = 501;
   static const kLiteRtStatusErrorDynamicLoading = 502;
   static const kLiteRtStatusErrorSerialization = 503;
   static const kLiteRtStatusErrorCompilation = 504;
+
+  /// IR related errors.
   static const kLiteRtStatusErrorIndexOOB = 1000;
   static const kLiteRtStatusErrorInvalidIrType = 1001;
   static const kLiteRtStatusErrorInvalidGraphInvariant = 1002;
   static const kLiteRtStatusErrorGraphModification = 1003;
+
+  /// Tool related errors.
   static const kLiteRtStatusErrorInvalidToolConfig = 1500;
+
+  /// Legalization related errors.
   static const kLiteRtStatusLegalizeNoMatch = 2000;
   static const kLiteRtStatusErrorInvalidLegalization = 2001;
+
+  /// Transformation related errors.
   static const kLiteRtStatusPatternNoMatch = 3000;
   static const kLiteRtStatusInvalidTransformation = 3001;
+
+  /// Version related errors.
   static const kLiteRtStatusErrorUnsupportedRuntimeVersion = 4000;
   static const kLiteRtStatusErrorUnsupportedCompilerVersion = 4001;
   static const kLiteRtStatusErrorIncompatibleByteCodeVersion = 4002;
+
+  /// Shape inference related errors.
   static const kLiteRtStatusErrorUnsupportedOpShapeInferer = 5000;
   static const kLiteRtStatusErrorShapeInferenceFailed = 5001;
 }
 
+/// Fundamental block of program, i.e. a function body. (litert_model.h)
 typedef LiteRtSubgraph = ffi.Pointer<LiteRtSubgraphT>;
 typedef LiteRtSubgraphConst = ffi.Pointer<LiteRtSubgraphT>;
 
 final class LiteRtSubgraphT extends ffi.Opaque {}
 
+/// Values/edges of the model's graph. (litert_model.h)
 typedef LiteRtTensor = ffi.Pointer<LiteRtTensorT>;
+
+/// LiteRT TensorBuffer object. (litert_tensor_buffer.h)
 typedef LiteRtTensorBuffer = ffi.Pointer<LiteRtTensorBufferT>;
 typedef LiteRtTensorBufferConst = ffi.Pointer<LiteRtTensorBufferT>;
 
+/// Lock mode for tensor buffer.
 sealed class LiteRtTensorBufferLockMode {
   static const kLiteRtTensorBufferLockModeRead = 0;
   static const kLiteRtTensorBufferLockModeWrite = 1;
   static const kLiteRtTensorBufferLockModeReadWrite = 2;
 }
 
+/// LiteRT TensorBufferRequirements object. (litert_tensor_buffer_requirements.h)
 typedef LiteRtTensorBufferRequirements =
     ffi.Pointer<LiteRtTensorBufferRequirementsT>;
 typedef LiteRtTensorBufferRequirementsConst =
@@ -4611,6 +6259,7 @@ final class LiteRtTensorBufferRequirementsT extends ffi.Opaque {}
 
 final class LiteRtTensorBufferT extends ffi.Opaque {}
 
+/// LINT.IfChange(tensor_buffer_types)
 sealed class LiteRtTensorBufferType {
   static const kLiteRtTensorBufferTypeUnknown = 0;
   static const kLiteRtTensorBufferTypeHostMemory = 1;
@@ -4620,6 +6269,10 @@ sealed class LiteRtTensorBufferType {
   static const kLiteRtTensorBufferTypeFastRpc = 5;
   static const kLiteRtTensorBufferTypeGlBuffer = 6;
   static const kLiteRtTensorBufferTypeGlTexture = 7;
+
+  /// 10-19 are reserved for OpenCL memory objects.
+  /// TODO b/421905729 - May consider reorganize the enum values with the next
+  /// LiteRT release.
   static const kLiteRtTensorBufferTypeOpenClBuffer = 10;
   static const kLiteRtTensorBufferTypeOpenClBufferFp16 = 11;
   static const kLiteRtTensorBufferTypeOpenClTexture = 12;
@@ -4627,6 +6280,8 @@ sealed class LiteRtTensorBufferType {
   static const kLiteRtTensorBufferTypeOpenClBufferPacked = 14;
   static const kLiteRtTensorBufferTypeOpenClImageBuffer = 15;
   static const kLiteRtTensorBufferTypeOpenClImageBufferFp16 = 16;
+
+  /// 20-29 are reserved for WebGPU memory objects.
   static const kLiteRtTensorBufferTypeWebGpuBuffer = 20;
   static const kLiteRtTensorBufferTypeWebGpuBufferFp16 = 21;
   static const kLiteRtTensorBufferTypeWebGpuTexture = 22;
@@ -4634,11 +6289,16 @@ sealed class LiteRtTensorBufferType {
   static const kLiteRtTensorBufferTypeWebGpuImageBuffer = 24;
   static const kLiteRtTensorBufferTypeWebGpuImageBufferFp16 = 25;
   static const kLiteRtTensorBufferTypeWebGpuBufferPacked = 26;
+
+  /// 30-39 are reserved for Metal memory objects.
   static const kLiteRtTensorBufferTypeMetalBuffer = 30;
   static const kLiteRtTensorBufferTypeMetalBufferFp16 = 31;
   static const kLiteRtTensorBufferTypeMetalTexture = 32;
   static const kLiteRtTensorBufferTypeMetalTextureFp16 = 33;
   static const kLiteRtTensorBufferTypeMetalBufferPacked = 34;
+
+  /// 40-49 are reserved for Vulkan memory objects.
+  /// WARNING: Vulkan support is experimental.
   static const kLiteRtTensorBufferTypeVulkanBuffer = 40;
   static const kLiteRtTensorBufferTypeVulkanBufferFp16 = 41;
   static const kLiteRtTensorBufferTypeVulkanTexture = 42;
@@ -4646,6 +6306,9 @@ sealed class LiteRtTensorBufferType {
   static const kLiteRtTensorBufferTypeVulkanImageBuffer = 44;
   static const kLiteRtTensorBufferTypeVulkanImageBufferFp16 = 45;
   static const kLiteRtTensorBufferTypeVulkanBufferPacked = 46;
+
+  /// 100 - 199 are reserved for users custom memory objects.
+  /// They should provide CPU access via lock() and unlock().
   static const kLiteRtTensorBufferTypeUserCustomBuffer = 100;
   static const kLiteRtTensorBufferTypeOpenVINOTensorBuffer = 100;
   static const kLiteRtTensorBufferTypeUserCustomBufferEnd = 199;
@@ -4653,9 +6316,12 @@ sealed class LiteRtTensorBufferType {
 
 typedef LiteRtTensorConst = ffi.Pointer<LiteRtTensorT>;
 
+/// Information about the graph node that defines a tensor.
 final class LiteRtTensorDefiningOp extends ffi.Struct {
+  /// The defining op itself.
   external LiteRtOp op;
 
+  /// The op output index that defines the specific tensor.
   @LiteRtParamIndex()
   external int op_output_index;
 
@@ -4670,14 +6336,21 @@ final class LiteRtTensorDefiningOp extends ffi.Struct {
 
 final class LiteRtTensorT extends ffi.Opaque {}
 
+/// The identifier for tensor type union.
 sealed class LiteRtTensorTypeId {
+  /// Type with fixed rank and possibly dynamic dimensions.
   static const kLiteRtRankedTensorType = 0;
+
+  /// Type with dynamic rank.
   static const kLiteRtUnrankedTensorType = 1;
 }
 
+/// Information about a reference to a tensor in the graph.
 final class LiteRtTensorUserOp extends ffi.Struct {
+  /// The referring op itself.
   external LiteRtOp op;
 
+  /// Index of which operand the op refers to a specific tensor on.
   @LiteRtParamIndex()
   external int op_input_index;
 
@@ -4694,6 +6367,7 @@ final class LiteRtTensorUserOp extends ffi.Struct {
 ///
 /// @note This concrete type is part of the public API and is ABI stable.
 final class LiteRtUnrankedTensorType extends ffi.Struct {
+  /// The primitive element type of the constituent data.
   @ffi.UnsignedInt()
   external int element_type;
 
@@ -4723,12 +6397,18 @@ typedef LiteRtWebGpuTextureDeallocatorFunction =
     ffi.Void Function(ffi.Pointer<ffi.Void> webgpu_texture_addr);
 typedef DartLiteRtWebGpuTextureDeallocatorFunction =
     void Function(ffi.Pointer<ffi.Void> webgpu_texture_addr);
+
+/// Constant data behind a tensor stored in the model. (litert_model.h)
 typedef LiteRtWeights = ffi.Pointer<LiteRtWeightsT>;
 typedef LiteRtWeightsConst = ffi.Pointer<LiteRtWeightsT>;
 
 final class LiteRtWeightsT extends ffi.Opaque {}
 
+/// The C version of the struct uses only pure C types.
 final class ProfiledEventData extends ffi.Struct {
+  /// The tag of the event. The tag is copied and owned by the
+  /// profiler, the caller does not need to keep the string
+  /// alive.
   external ffi.Pointer<ffi.Char> tag;
 
   @ffi.UnsignedInt()
@@ -4754,6 +6434,7 @@ final class ProfiledEventData extends ffi.Struct {
   external int event_source;
 }
 
+/// C-compatible version of 'Source'
 sealed class ProfiledEventSource {
   static const LITERT = 0;
   static const TFLITE_INTERPRETER = 1;
