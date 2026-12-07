@@ -29,8 +29,9 @@ dart run example/dynamic_multi_signature_example.dart
 The differential conformance tests compare Dart inference against Python
 `ai-edge-litert` (`CompiledModel` and `Interpreter`) and NumPy. They are split
 into `tier1` through `tier4` tags in `dart_test.yaml` and use the Python
-interpreter pointed to by `ORACLE_PYTHON` (install `ai-edge-litert==2.4.1` and
-`numpy` in a virtualenv first):
+interpreter pointed to by `ORACLE_PYTHON` (install the `ai-edge-litert` release
+matching `version` in `lib/src/hook_helpers/hashes.dart`, and `numpy`, in a
+virtualenv first):
 
 ```bash
 ORACLE_PYTHON=.venv/bin/python3 dart test -t tier1
@@ -65,8 +66,8 @@ dart run tool/ffigen.dart
 ## Prebuilt binary hashes
 
 The pinned LiteRT version and SHA-256 digests for the official GCS binaries live
-in `lib/src/hook_helpers/hashes.dart`. To refresh them for a new LiteRT release,
-run:
+in `lib/src/hook_helpers/hashes.dart`. New LiteRT releases are picked up
+automatically, see [RELEASING.md](RELEASING.md). To refresh them by hand, run:
 
 ```bash
 dart run tool/regenerate_hashes.dart --version <version>
@@ -80,3 +81,4 @@ dart run tool/regenerate_hashes.dart --version <version>
   against the latest version on pub.dev and fails if the version in
   `pubspec.yaml` is too low for the API changes.
 - `main` requires CI and the health checks to pass.
+- Releases are automated, see [RELEASING.md](RELEASING.md).

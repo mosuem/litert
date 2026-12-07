@@ -1,3 +1,7 @@
+## 0.1.2-wip
+
+- Add more examples, and benchmark results against Python LiteRT and NumPy to the README.
+
 ## 0.1.1
 
 - Publish via GitHub Actions automated publishing.

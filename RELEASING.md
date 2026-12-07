@@ -1,36 +1,39 @@
 # Releasing litert
 
 Prebuilt `libLiteRt` binaries come directly from Google's official LiteRT GCS
-bucket (`https://storage.googleapis.com/litert/binaries/<version>/`), and
-publishing to pub.dev is handled by GitHub Actions.
+bucket (`https://storage.googleapis.com/litert/binaries/<version>/`). New
+LiteRT releases and new versions of the package on pub.dev are handled by
+GitHub Actions. Nothing needs to be done by hand as long as the checks pass.
 
-## Updating LiteRT
+## Updates and releases
 
-1. Update the LiteRT C headers in `third_party/headers/` if the C API changed,
-   and regenerate the bindings with `dart run tool/ffigen.dart`.
-2. Refresh the pinned version and SHA-256 digests in
-   `lib/src/hook_helpers/hashes.dart` with:
-   ```bash
-   dart run tool/regenerate_hashes.dart --version <litert-version>
-   ```
-3. Run `dart analyze --fatal-infos`, `dart test`, and
-   `dart run example/litert_example.dart`, update `CHANGELOG.md`, and open a pull
-   request.
+1. Every day, `upstream-update.yml` checks for a new LiteRT release
+   (`v<major>.<minor>.<patch>` tags of google-ai-edge/LiteRT, other releases
+   such as `litert-quantizer-*` are ignored). If there is one and its prebuilt
+   libraries are on GCS, it runs `tool/regenerate_hashes.dart`, adds a
+   changelog entry under a `-wip` version, and opens a pull request. CI tests
+   the new libraries there. If the C API changed, the pull request needs the
+   updated headers and bindings, see [CONTRIBUTING.md](CONTRIBUTING.md).
+2. Once that is merged, `release.yml` opens a pull request which turns the
+   `-wip` version into a release version.
+3. Once that is merged, `release.yml` tags `v<version>`, and `publish.yaml`
+   publishes the tag to pub.dev with pub.dev's automated publishing.
 
-## Publishing a release
+All of these bot pull requests merge themselves once the required checks pass.
+Jobs which GitHub cancels because no runner picked them up are re-run by
+`rerun-cancelled.yml`.
 
-1. Set the target release version in `pubspec.yaml` and `CHANGELOG.md` (dropping
-   any `-wip` suffix), and merge that pull request to `main`.
-2. Once CI is green on `main`, create and push a `v<version>` tag:
-   ```bash
-   git tag v<version>
-   git push origin v<version>
-   ```
-3. `.github/workflows/publish.yaml` triggers on `v[0-9]+.[0-9]+.[0-9]+*` tags
-   and publishes the package to pub.dev through pub.dev's automated publishing
-   (GitHub OIDC, no stored credentials).
+To release other changes, run `release.yml` by hand. To update to a specific
+LiteRT version, run `upstream-update.yml` by hand with that version.
+
+`ci.yml` checks that the hashes in `lib/src/hook_helpers/hashes.dart` match the
+official libraries of the pinned release.
 
 ## Setup
 
-- Automated publishing must be enabled on the pub.dev admin page of `litert`,
-  for the repository `mosuem/litert` and the tag pattern `v{{version}}`.
+- The `PR_TOKEN` repository secret holds a fine-grained token with contents and
+  pull-requests write access. Pull requests and tags created with the default
+  `GITHUB_TOKEN` do not trigger other workflows and cannot be auto-merged.
+- Auto-merge is enabled in the repository settings.
+- Automated publishing is enabled on the pub.dev admin page of `litert`, for
+  the repository `mosuem/litert` and the tag pattern `v{{version}}`.
