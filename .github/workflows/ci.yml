@@ -33,10 +33,13 @@ jobs:
         with:
           python-version: '3.12'
 
+      # Installs the ai-edge-litert release matching the pinned LiteRT release.
       - name: Install Python oracle dependencies
+        shell: bash
         run: |
+          litert_version="$(sed -nE "s/^const String version = '([^']+)';\r?$/\1/p" lib/src/hook_helpers/hashes.dart)"
           python -m pip install --upgrade pip
-          python -m pip install ai-edge-litert==2.4.1 numpy
+          python -m pip install "ai-edge-litert==${litert_version}" numpy
           python -c "import os, sys; f = open(os.environ['GITHUB_ENV'], 'a', encoding='utf-8'); f.write('ORACLE_PYTHON=' + sys.executable + chr(10)); f.close()"
 
       - name: Install Dart dependencies
@@ -57,3 +60,28 @@ jobs:
           dart run example/cnn_classifier_example.dart
           dart run example/transformer_attention_example.dart
           dart run example/dynamic_multi_signature_example.dart
+
+  # Downloads the official prebuilt libraries of the pinned LiteRT release and
+  # checks that hashes.dart matches them.
+  prebuilt-binaries:
+    name: Check that the pinned libraries match the upstream release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Dart SDK
+        uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+
+      - name: Install Dart dependencies
+        run: dart pub get
+
+      - name: Regenerate the hashes
+        run: |
+          version="$(sed -nE "s/^const String version = '([^']+)';$/\1/p" lib/src/hook_helpers/hashes.dart)"
+          dart run tool/regenerate_hashes.dart --version "$version" --output "$RUNNER_TEMP/hashes.dart"
+          diff -u lib/src/hook_helpers/hashes.dart "$RUNNER_TEMP/hashes.dart"

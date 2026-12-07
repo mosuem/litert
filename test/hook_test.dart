@@ -309,7 +309,7 @@ void main() {
 
   group('Manifest and LiteRtBuildOptions validation', () {
     test('hashes.dart pins all 10 prebuilt targets with valid SHA-256s', () {
-      expect(manifest.version, equals('2.4.1'));
+      expect(manifest.version, matches(RegExp(r'^\d+\.\d+\.\d+$')));
       expect(
         LiteRtBuildOptions.validateReleaseVersion(manifest.version),
         equals(manifest.version),
