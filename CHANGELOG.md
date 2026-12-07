@@ -1,4 +1,4 @@
-## 0.1.3-wip
+## 0.1.3
 
 - Move `path` to `dev_dependencies`, as only the tests and tools use it.
 - Copy the documentation comments of the LiteRT C headers into the generated
