@@ -54,6 +54,7 @@ Future<void> main() async {
       style: const NativeExternalBindings(
         assetId: 'package:litert/src/bindings/litert_bindings.g.dart',
       ),
+      commentType: const CommentType(CommentStyle.any, CommentLength.full),
       preamble: _preamble,
     ),
     visitors: [
@@ -105,4 +106,91 @@ Future<void> main() async {
       ),
     ],
   ).generate();
+
+  final file = File.fromUri(bindings);
+  file.writeAsStringSync(_cleanDocComments(file.readAsStringSync()));
+}
+
+final _docLine = RegExp(r'^(\s*)///(.*)$');
+
+/// Lint suppressions and separator lines from the C headers, which are not
+/// useful as dartdoc.
+final _noise = RegExp(r'^\s*(NOLINT\S*|=+)\s*$');
+
+/// Removes [_noise] lines from the doc comments copied from the C headers, and
+/// trims empty lines at the start and end of each doc comment.
+String _cleanDocComments(String source) {
+  final output = <String>[];
+  final block = <String>[];
+  void flush() {
+    final kept = block.where((line) {
+      final text = _docLine.firstMatch(line)!.group(2)!;
+      return !_noise.hasMatch(text);
+    }).toList();
+    bool isEmpty(String line) =>
+        _docLine.firstMatch(line)!.group(2)!.trim().isEmpty;
+    while (kept.isNotEmpty && isEmpty(kept.first)) {
+      kept.removeAt(0);
+    }
+    while (kept.isNotEmpty && isEmpty(kept.last)) {
+      kept.removeLast();
+    }
+    final lines = <String>[];
+    for (var i = 0; i < kept.length; i++) {
+      if (i > 0 && isEmpty(kept[i]) && isEmpty(kept[i - 1])) continue;
+      lines.add(kept[i]);
+    }
+    output.addAll(_escapeBrackets(lines));
+    block.clear();
+  }
+
+  for (final line in source.split('\n')) {
+    if (_docLine.hasMatch(line)) {
+      block.add(line);
+    } else {
+      flush();
+      output.add(line);
+    }
+  }
+  flush();
+  return output.join('\n');
+}
+
+final _reference = RegExp(r'^[A-Za-z_]\w*(\.\w+)*$');
+
+/// Escapes square brackets in the doc comment [lines] which dartdoc would
+/// otherwise read as unresolvable references, such as `[offset, size]`.
+///
+/// Brackets inside code spans and around plain identifiers are kept.
+List<String> _escapeBrackets(List<String> lines) {
+  if (lines.isEmpty) return lines;
+  final prefixes = <String>[];
+  final texts = <String>[];
+  for (final line in lines) {
+    final match = _docLine.firstMatch(line)!;
+    prefixes.add('${match.group(1)}///');
+    texts.add(match.group(2)!);
+  }
+  final text = texts.join('\n');
+  final result = StringBuffer();
+  var inCode = false;
+  for (var i = 0; i < text.length; i++) {
+    final char = text[i];
+    if (char == '`') {
+      inCode = !inCode;
+    } else if (char == '[' && !inCode) {
+      final end = text.indexOf(']', i);
+      final isLink = end != -1 && text.startsWith('(', end + 1);
+      if (end != -1 &&
+          !isLink &&
+          !_reference.hasMatch(text.substring(i + 1, end))) {
+        result.write('\\[${text.substring(i + 1, end)}\\]');
+        i = end;
+        continue;
+      }
+    }
+    result.write(char);
+  }
+  final escaped = result.toString().split('\n');
+  return [for (var i = 0; i < escaped.length; i++) prefixes[i] + escaped[i]];
 }
