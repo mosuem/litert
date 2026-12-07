@@ -1,4 +1,4 @@
-## 0.1.2-wip
+## 0.1.2
 
 - Add more examples, and benchmark results against Python LiteRT and NumPy to the README.
 
