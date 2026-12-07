@@ -152,8 +152,8 @@ The libraries are built from the LiteRT 2.4.1 sources with CMake by
 They support the CPU only (with XNNPACK), as the package does not use the GPU
 and NPU accelerators, and export only the C functions of the bindings. That
 also makes them smaller than the official ones, for example 8.2 MB instead of
-9.5 MB for linux-x64. The Linux libraries need glibc 2.28, iOS 13, or macOS 11
-(10.15 on Intel).
+9.5 MB for linux-x64. They need glibc 2.28 on Linux, iOS 13 (14 in the arm64
+simulator), and macOS 11 (10.15 on Intel).
 
 The package has no link hook for tree-shaking. Every model needs
 `LiteRtCreateCompiledModel`, which reaches all the kernels through the op
