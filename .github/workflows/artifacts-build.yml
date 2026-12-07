@@ -157,16 +157,17 @@ jobs:
             deployment_target: '13.0'
             platform: IOS
             platform_id: '2'
+          # The arm64 simulator needs iOS 14 or later.
           - target_key: ios-arm64-sim
             runner: macos-15
             system: iOS
             sdk: iphonesimulator
             arch: arm64
-            deployment_target: '13.0'
+            deployment_target: '14.0'
             platform: IOSSIMULATOR
             platform_id: '7'
             simulator_smoke: true
-            clang_target: arm64-apple-ios13.0-simulator
+            clang_target: arm64-apple-ios14.0-simulator
           - target_key: ios-x64-sim
             runner: macos-15-intel
             system: iOS

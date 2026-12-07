@@ -31,7 +31,7 @@ exported_symbols() {
     macho) nm -gU "$lib" | awk '{print $NF}' | sed 's/^_//' ;;
     pe)
       MSYS_NO_PATHCONV=1 dumpbin /NOLOGO /EXPORTS "$lib" | tr -d '\r' |
-        awk '/ordinal +hint +RVA +name/{flag=1; next} /Summary/{flag=0} flag && NF>=4 {print $4}'
+        awk '/ordinal +hint +RVA +name/{flag=1; next} /^ *Summary *$/{flag=0} flag && NF>=4 {print $4}'
       ;;
   esac
 }
@@ -91,7 +91,7 @@ case "$format" in
   pe)
     deps="$(
       MSYS_NO_PATHCONV=1 dumpbin /NOLOGO /DEPENDENTS "$lib" | tr -d '\r' |
-        awk '/Image has the following dependencies:/{flag=1; next} /Summary/{flag=0} flag && NF==1 {print $1}'
+        awk '/Image has the following dependencies:/{flag=1; next} /^ *Summary *$/{flag=0} flag && NF==1 {print $1}'
     )"
     echo "$deps"
     # Static CRT (/MT): no Visual C++ redistributable needed.
