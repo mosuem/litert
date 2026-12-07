@@ -1,4 +1,4 @@
-## 0.1.4-wip
+## 0.1.4
 
 - Build the prebuilt libraries from the LiteRT sources instead of downloading
   the official ones, and download them from the GitHub releases of this

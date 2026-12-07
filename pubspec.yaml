@@ -3,7 +3,7 @@ description: >-
   LiteRT (formerly TensorFlow Lite) for Dart - raw FFI bindings and an
   idiomatic CompiledModel inference API, with libLiteRt shipped as a native
   asset.
-version: 0.1.4-wip
+version: 0.1.4
 repository: https://github.com/mosuem/litert
 issue_tracker: https://github.com/mosuem/litert/issues
 topics:
