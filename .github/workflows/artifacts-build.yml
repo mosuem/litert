@@ -1,0 +1,547 @@
+name: Build and Release LiteRT Prebuilt Artifacts
+
+# Builds the prebuilt libLiteRt libraries consumed by the default `fetch`
+# build mode of hook/build.dart, from the pinned LiteRT source release, for
+# all targets.
+#
+# Modeled on boring_binaries.yaml of package:boring (dart-lang/tools):
+# - Pull requests that change the native build (for example the automated
+#   LiteRT updates of upstream-update.yml) build and smoke-test every target,
+#   without releasing anything.
+# - When such a change lands on main (or on `workflow_dispatch` on main), the
+#   libraries are published as an immutable
+#   `binaries-<LiteRT version>-<date>-<commit>` pre-release.
+#
+# The libraries are built with CMake, CPU only (XNNPACK), and export exactly
+# the C functions of the Dart bindings. See .github/scripts/build_litert.sh.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/artifacts-build.yml'
+      - '.github/scripts/**'
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# Releases are named after the commit, so builds of the same ref run one after
+# the other instead of racing for the release.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: write
+
+env:
+  LITERT_VERSION: '2.4.1'
+  LITERT_COMMIT: '28e1e805d5abc7ecd1951f8cf0fbde739cd6f709'
+
+jobs:
+  # Pull requests only build the libraries when they change the native build.
+  changes:
+    name: Detect native build changes
+    runs-on: ubuntu-latest
+    outputs:
+      native: ${{ steps.diff.outputs.native }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check for changes to the native build
+        id: diff
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [[ "${GITHUB_EVENT_NAME}" != pull_request ]]; then
+            echo "native=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed="$(git diff --name-only "${BASE_SHA}...HEAD")"
+          echo "$changed"
+          if grep -qE '^(\.github/(workflows/artifacts-build\.yml|scripts/)|lib/src/bindings/)' <<<"$changed"; then
+            echo "native=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "native=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  build-linux:
+    needs: changes
+    if: needs.changes.outputs.native == 'true'
+    name: Build ${{ matrix.target_key }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target_key: linux-x64
+            runner: ubuntu-24.04
+            image: quay.io/pypa/manylinux_2_28_x86_64
+          - target_key: linux-arm64
+            runner: ubuntu-24.04-arm
+            image: quay.io/pypa/manylinux_2_28_aarch64
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download LiteRT sources
+        run: bash .github/scripts/fetch_litert.sh litert-src
+
+      # manylinux_2_28 (glibc 2.28) keeps the library loadable on older
+      # distributions. Its GCC toolset is new enough for C++20.
+      - name: Build libLiteRt (manylinux_2_28 container)
+        run: |
+          docker run --rm -v "$PWD:/work" -w /work "${{ matrix.image }}" bash -euxo pipefail -c '
+            export PATH="/opt/python/cp312-cp312/bin:$PATH"
+            pip install --quiet cmake==3.31.6 ninja
+            BUILD_DIR=/tmp/build bash .github/scripts/build_litert.sh \
+              litert-src artifacts "${{ matrix.target_key }}"
+            cp /tmp/build/exports/symbols.txt artifacts-symbols.txt
+          '
+          sudo chown -R "$(id -u):$(id -g)" artifacts litert-src artifacts-symbols.txt
+
+      - name: Check exported symbols and linkage
+        env:
+          MAX_GLIBC: '2.28'
+        run: |
+          bash .github/scripts/check_artifacts.sh elf \
+            "artifacts/libLiteRt-${{ matrix.target_key }}.so" artifacts-symbols.txt
+
+      - name: Smoke test
+        run: |
+          gcc -O1 -I third_party/headers -o smoke_test .github/scripts/smoke_test.c -ldl -lm
+          ./smoke_test "$PWD/artifacts/libLiteRt-${{ matrix.target_key }}.so" example/add_simple.tflite
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target_key }}
+          path: artifacts/*
+          if-no-files-found: error
+
+  build-apple:
+    needs: changes
+    if: needs.changes.outputs.native == 'true'
+    name: Build ${{ matrix.target_key }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target_key: macos-arm64
+            runner: macos-15
+            system: Darwin
+            sdk: macosx
+            arch: arm64
+            deployment_target: '11.0'
+            platform: MACOS
+          - target_key: macos-x64
+            runner: macos-15-intel
+            system: Darwin
+            sdk: macosx
+            arch: x86_64
+            deployment_target: '10.15'
+            platform: MACOS
+          - target_key: ios-arm64
+            runner: macos-15
+            system: iOS
+            sdk: iphoneos
+            arch: arm64
+            deployment_target: '13.0'
+            platform: IOS
+          - target_key: ios-arm64-sim
+            runner: macos-15
+            system: iOS
+            sdk: iphonesimulator
+            arch: arm64
+            deployment_target: '13.0'
+            platform: IOSSIMULATOR
+            simulator_smoke: true
+            clang_target: arm64-apple-ios13.0-simulator
+          - target_key: ios-x64-sim
+            runner: macos-15-intel
+            system: iOS
+            sdk: iphonesimulator
+            arch: x86_64
+            deployment_target: '13.0'
+            platform: IOSSIMULATOR
+            simulator_smoke: true
+            clang_target: x86_64-apple-ios13.0-simulator
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Ninja
+        run: brew install ninja
+
+      - name: Download LiteRT sources
+        run: bash .github/scripts/fetch_litert.sh litert-src
+
+      - name: Build libLiteRt
+        run: |
+          set -euxo pipefail
+          args=(
+            "-DCMAKE_OSX_SYSROOT=$(xcrun --sdk ${{ matrix.sdk }} --show-sdk-path)"
+            "-DCMAKE_OSX_ARCHITECTURES=${{ matrix.arch }}"
+            "-DCMAKE_OSX_DEPLOYMENT_TARGET=${{ matrix.deployment_target }}"
+          )
+          if [[ "${{ matrix.system }}" == iOS ]]; then
+            args+=(-DCMAKE_SYSTEM_NAME=iOS -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY)
+          elif [[ "${{ matrix.arch }}" == x86_64 ]]; then
+            args+=(-DCMAKE_SYSTEM_PROCESSOR=x86_64)
+          fi
+          BUILD_DIR="$RUNNER_TEMP/build" bash .github/scripts/build_litert.sh \
+            litert-src artifacts "${{ matrix.target_key }}" "${args[@]}"
+          cp "$RUNNER_TEMP/build/exports/symbols.txt" artifacts-symbols.txt
+
+      - name: Check exported symbols and platform
+        run: |
+          set -euxo pipefail
+          lib="artifacts/libLiteRt-${{ matrix.target_key }}.dylib"
+          bash .github/scripts/check_artifacts.sh macho "$lib" artifacts-symbols.txt
+          otool -l "$lib" | grep -A4 LC_BUILD_VERSION | grep -qE "platform ${{ matrix.platform }}$"
+          otool -l "$lib" | grep -A4 LC_BUILD_VERSION | grep -qE "minos ${{ matrix.deployment_target }}$"
+
+      - name: Smoke test
+        if: matrix.system == 'Darwin'
+        run: |
+          clang -g -O1 -I third_party/headers -o smoke_test .github/scripts/smoke_test.c
+          lib="$PWD/artifacts/libLiteRt-${{ matrix.target_key }}.dylib"
+          if ! ./smoke_test "$lib" example/add_simple.tflite; then
+            lldb --batch -o run -k bt -k quit -- ./smoke_test "$lib" example/add_simple.tflite || true
+            exit 1
+          fi
+
+      # Device builds cannot run on the runner. Each simulator build runs on a
+      # runner of its own architecture.
+      - name: Smoke test in the iOS simulator
+        if: matrix.simulator_smoke
+        timeout-minutes: 20
+        run: |
+          set -euxo pipefail
+          SDK="$(xcrun --sdk iphonesimulator --show-sdk-path)"
+          "$(xcrun --sdk iphonesimulator -f clang)" -target "${{ matrix.clang_target }}" \
+            -isysroot "$SDK" -O2 -I third_party/headers -o smoke_test .github/scripts/smoke_test.c
+          codesign --force --sign - smoke_test
+          UDID="$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          print(next(d["udid"] for runtime, ds in sorted(devices.items(), reverse=True)
+                     if "iOS" in runtime for d in ds if "iPhone" in d["name"]))
+          ')"
+          xcrun simctl boot "${UDID}" || true
+          xcrun simctl bootstatus "${UDID}" -b
+          xcrun simctl spawn "${UDID}" "$PWD/smoke_test" \
+            "$PWD/artifacts/libLiteRt-${{ matrix.target_key }}.dylib" "$PWD/example/add_simple.tflite"
+          xcrun simctl shutdown "${UDID}" || true
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target_key }}
+          path: artifacts/*
+          if-no-files-found: error
+
+  build-android:
+    needs: changes
+    if: needs.changes.outputs.native == 'true'
+    name: Build ${{ matrix.target_key }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target_key: android-arm64
+            abi: arm64-v8a
+            platform: android-26
+          - target_key: android-arm
+            abi: armeabi-v7a
+            platform: android-26
+          - target_key: android-x64
+            abi: x86_64
+            platform: android-26
+          - target_key: android-riscv64
+            abi: riscv64
+            platform: android-35
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Android NDK
+        uses: nttld/setup-ndk@v1
+        id: setup-ndk
+        with:
+          ndk-version: r27c
+          add-to-path: false
+
+      - name: Install Ninja
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ninja-build
+
+      - name: Download LiteRT sources
+        run: bash .github/scripts/fetch_litert.sh litert-src
+
+      - name: Build libLiteRt
+        env:
+          NDK: ${{ steps.setup-ndk.outputs.ndk-path }}
+        run: |
+          set -euxo pipefail
+          STRIP="${NDK}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" \
+          BUILD_DIR="$RUNNER_TEMP/build" \
+            bash .github/scripts/build_litert.sh litert-src artifacts \
+            "${{ matrix.target_key }}" \
+            "-DCMAKE_TOOLCHAIN_FILE=${NDK}/build/cmake/android.toolchain.cmake" \
+            "-DANDROID_ABI=${{ matrix.abi }}" \
+            "-DANDROID_PLATFORM=${{ matrix.platform }}"
+          cp "$RUNNER_TEMP/build/exports/symbols.txt" artifacts-symbols.txt
+
+      - name: Check exported symbols and alignment
+        env:
+          NDK: ${{ steps.setup-ndk.outputs.ndk-path }}
+          PAGE_ALIGN: '16384'
+        run: |
+          TC="${NDK}/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          NM="${TC}/llvm-nm" READELF="${TC}/llvm-readelf" \
+            bash .github/scripts/check_artifacts.sh elf \
+            "artifacts/libLiteRt-${{ matrix.target_key }}.so" artifacts-symbols.txt
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target_key }}
+          path: artifacts/*
+          if-no-files-found: error
+
+  build-windows:
+    needs: changes
+    if: needs.changes.outputs.native == 'true'
+    name: Build ${{ matrix.target_key }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target_key: windows-x64
+            runner: windows-2022
+            msvc_arch: x64
+          - target_key: windows-arm64
+            runner: windows-11-arm
+            msvc_arch: arm64
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Enable long paths in git
+        run: git config --system core.longpaths true
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup MSVC developer environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: ${{ matrix.msvc_arch }}
+
+      # Short paths, as the nested build directories of the CMake dependencies
+      # exceed MAX_PATH otherwise.
+      - name: Download LiteRT sources
+        run: bash .github/scripts/fetch_litert.sh C:/s
+
+      - name: Build libLiteRt
+        run: |
+          set -euxo pipefail
+          if ! command -v ninja >/dev/null 2>&1; then
+            python -m pip install --quiet ninja
+          fi
+          BUILD_DIR=C:/b bash .github/scripts/build_litert.sh C:/s artifacts \
+            "${{ matrix.target_key }}" \
+            -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl
+          cp C:/b/exports/symbols.txt artifacts-symbols.txt
+
+      - name: Check exported symbols and dependencies
+        run: |
+          set -euxo pipefail
+          lib="artifacts/libLiteRt-${{ matrix.target_key }}.dll"
+          bash .github/scripts/check_artifacts.sh pe "$lib" artifacts-symbols.txt
+          MSYS_NO_PATHCONV=1 dumpbin /headers "$lib" | grep -i machine
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target_key }}
+          path: artifacts/*
+          if-no-files-found: error
+
+  # Runs the package examples through the real Dart native-assets build hook
+  # in `local` mode against the freshly built library on every runner that can
+  # run it.
+  dart-smoke:
+    name: Dart smoke test ${{ matrix.target_key }}
+    needs: [build-linux, build-apple, build-windows]
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target_key: linux-x64
+            runner: ubuntu-24.04
+            ext: so
+          - target_key: linux-arm64
+            runner: ubuntu-24.04-arm
+            ext: so
+          - target_key: macos-arm64
+            runner: macos-15
+            ext: dylib
+          - target_key: macos-x64
+            runner: macos-15-intel
+            ext: dylib
+          - target_key: windows-x64
+            runner: windows-2022
+            ext: dll
+          - target_key: windows-arm64
+            runner: windows-11-arm
+            ext: dll
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download ${{ matrix.target_key }} artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.target_key }}
+          path: prebuilt
+
+      - name: Setup Dart SDK
+        uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+
+      - name: Run the examples with the built library (local mode)
+        run: |
+          set -euo pipefail
+          lib="$PWD/prebuilt/libLiteRt-${{ matrix.target_key }}.${{ matrix.ext }}"
+          if [[ "$RUNNER_OS" == Windows ]]; then lib="$(cygpath -m "$lib")"; fi
+          cat >> pubspec.yaml <<EOF
+
+          hooks:
+            user_defines:
+              litert:
+                buildMode: local
+                localLibraryPath: ${lib}
+          EOF
+          dart pub get
+          for example in litert cnn_classifier transformer_attention dynamic_multi_signature; do
+            dart run "example/${example}_example.dart"
+          done
+
+  release:
+    name: Verify checksums and publish GitHub Release
+    runs-on: ubuntu-24.04
+    needs: [build-linux, build-apple, build-android, build-windows, dart-smoke]
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          # Only the per-target libraries: a re-run also sees the artifacts
+          # uploaded by earlier attempts of this run.
+          pattern: '{linux,macos,ios,android,windows}-*'
+          path: release-assets
+          merge-multiple: true
+
+      - name: Verify all artifacts and generate SHA256SUMS.txt
+        working-directory: release-assets
+        run: |
+          EXPECTED=(
+            libLiteRt-linux-x64.so
+            libLiteRt-linux-arm64.so
+            libLiteRt-macos-arm64.dylib
+            libLiteRt-macos-x64.dylib
+            libLiteRt-windows-x64.dll
+            libLiteRt-windows-arm64.dll
+            libLiteRt-android-arm64.so
+            libLiteRt-android-arm.so
+            libLiteRt-android-x64.so
+            libLiteRt-android-riscv64.so
+            libLiteRt-ios-arm64.dylib
+            libLiteRt-ios-arm64-sim.dylib
+            libLiteRt-ios-x64-sim.dylib
+          )
+          actual="$(ls | LC_ALL=C sort)"
+          wanted="$(printf '%s\n' "${EXPECTED[@]}" | LC_ALL=C sort)"
+          if [[ "$actual" != "$wanted" ]]; then
+            echo "Unexpected release asset set:"; diff <(echo "$wanted") <(echo "$actual") || true
+            exit 1
+          fi
+          sha256sum "${EXPECTED[@]}" > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          ls -l
+
+      - name: Determine the release tag
+        id: tag
+        env:
+          COMMIT: ${{ github.sha }}
+        run: |
+          if [[ "${GITHUB_EVENT_NAME}" != pull_request && "${GITHUB_REF}" == refs/heads/main ]]; then
+            tag="binaries-${LITERT_VERSION}-$(date -u +%Y%m%d)-${COMMIT::12}"
+            publish=true
+          else
+            tag="binaries-${LITERT_VERSION}-ci"
+            publish=false
+          fi
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          echo "publish=${publish}" >> "$GITHUB_OUTPUT"
+          echo "Release tag: ${tag} (publish: ${publish})"
+
+      # lib/src/hook_helpers/hashes.dart pins the assets by hash, so a
+      # release's assets are never replaced. Delete a failed release to
+      # rebuild a commit.
+      - name: Create the GitHub Release
+        if: steps.tag.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          COMMIT: ${{ github.sha }}
+          RELEASE_TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          notes="Prebuilt LiteRT ${LITERT_VERSION} libraries (libLiteRt, CPU only) for the litert Dart package, built from https://github.com/google-ai-edge/LiteRT/commit/${LITERT_COMMIT} with ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commit/${COMMIT} by ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}. Verify downloads against SHA256SUMS.txt."
+          if ! gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
+            gh release create "${RELEASE_TAG}" --prerelease --target "${COMMIT}" \
+              --title "${RELEASE_TAG}" --notes "${notes}"
+          fi
+          if [[ "$(gh release view "${RELEASE_TAG}" --json assets --jq '.assets | length')" -ne 0 ]]; then
+            echo "::error::Release ${RELEASE_TAG} already has assets. Delete the release to upload new ones."
+            exit 1
+          fi
+          gh release upload "${RELEASE_TAG}" release-assets/*
+          echo "Created ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/${RELEASE_TAG}"
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      publish: ${{ steps.tag.outputs.publish }}
+
+  # The required status check for branch protection. The builds above are
+  # skipped on pull requests that do not touch the native build, which counts
+  # as success. Failed or cancelled builds fail this check.
+  native-builds:
+    name: Native builds
+    if: always()
+    needs: [changes, build-linux, build-apple, build-android, build-windows, dart-smoke, release]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the results of the native builds
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: |
+          echo "$RESULTS"
+          if grep -qE '"(failure|cancelled)"' <<<"$RESULTS"; then
+            echo "::error::A native build failed or was cancelled."
+            exit 1
+          fi
