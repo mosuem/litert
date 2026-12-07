@@ -17,11 +17,12 @@ The libraries support the CPU only. `.github/scripts/patch_litert.py` changes
 the upstream link of the library from `--whole-archive` (`-all_load` on Apple)
 to `--gc-sections` (`-dead_strip`) with an export list of exactly the functions
 of the Dart bindings. With `-O2` and per-function sections, the linux-x64
-library is 8.2 MB, compared to 9.5 MB for the official one and 11.2 MB for the
-upstream CMake build without GPU support. Exporting only the 79 functions that
-`package:litert/litert.dart` uses would give 8.05 MB, and only the four needed
-to run a model 8.01 MB, as the kernels are all reachable through the op
-resolver. So there is no link hook for tree-shaking.
+library is 8.0 MB, compared to 9.5 MB for the official one and 11.2 MB for the
+upstream CMake build without GPU support. In a test with the same object
+files, exporting only the 79 functions that `package:litert/litert.dart` uses
+made it 2% smaller, and only the four needed to run a model 2.5%, as the
+kernels are all reachable through the op resolver. So there is no link hook
+for tree-shaking.
 
 On pull requests which touch the native build, it only builds and tests them:
 a C smoke test runs a model on Linux, macOS and in the iOS simulators, and the
