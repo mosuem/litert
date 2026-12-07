@@ -1,3 +1,7 @@
+## 0.1.3-wip
+
+- Move `path` to `dev_dependencies`, as only the tests and tools use it.
+
 ## 0.1.2
 
 - Add more examples, and benchmark results against Python LiteRT and NumPy to the README.
