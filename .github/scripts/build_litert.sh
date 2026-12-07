@@ -63,11 +63,12 @@ cmake_args=(
 )
 case "$target_key" in
   windows-*)
-    # /Gy and /Gw let the linker drop unused functions and data. Static CRT,
-    # so that no Visual C++ redistributable is needed.
+    # -Gy and -Gw let the linker drop unused functions and data. Static CRT,
+    # so that no Visual C++ redistributable is needed. The options are
+    # written with dashes, which MSYS bash does not mistake for paths.
     cmake_args+=(
-      "-DCMAKE_C_FLAGS=/DWIN32 /D_WINDOWS /Gy /Gw"
-      "-DCMAKE_CXX_FLAGS=/DWIN32 /D_WINDOWS /EHsc /Gy /Gw"
+      "-DCMAKE_C_FLAGS=-DWIN32 -D_WINDOWS -Gy -Gw"
+      "-DCMAKE_CXX_FLAGS=-DWIN32 -D_WINDOWS -EHsc -Gy -Gw"
       -DCMAKE_POLICY_DEFAULT_CMP0091=NEW
       -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
     )

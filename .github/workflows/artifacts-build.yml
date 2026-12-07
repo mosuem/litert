@@ -191,7 +191,10 @@ jobs:
             "-DCMAKE_OSX_DEPLOYMENT_TARGET=${{ matrix.deployment_target }}"
           )
           if [[ "${{ matrix.system }}" == iOS ]]; then
-            args+=(-DCMAKE_SYSTEM_NAME=iOS -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY)
+            # CMake builds app bundles for iOS executables by default, which the
+            # install rules of the LiteRT tools do not support.
+            args+=(-DCMAKE_SYSTEM_NAME=iOS -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY
+              -DCMAKE_MACOSX_BUNDLE=OFF)
           elif [[ "${{ matrix.arch }}" == x86_64 ]]; then
             args+=(-DCMAKE_SYSTEM_PROCESSOR=x86_64)
           fi
