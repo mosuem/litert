@@ -6,7 +6,7 @@
   bindings, which makes them smaller.
 - Add prebuilt libraries for macOS `x64`, the `x64` iOS simulator, and Android
   `riscv64`.
-- Use the prebuilt libraries of `binaries-2.4.1-20261207-8d82af497dc0`.
+- Use the prebuilt libraries of `binaries-2.4.1-20261207-2613699743a3`.
 
 ## 0.1.3
 
