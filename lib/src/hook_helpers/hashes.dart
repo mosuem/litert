@@ -8,7 +8,7 @@
 //    dart run tool/regenerate_hashes.dart --version <tag>
 //
 
-const String version = 'binaries-2.4.1-20261207-8d82af497dc0';
+const String version = 'binaries-2.4.1-20261207-2613699743a3';
 
 const Map<String, String> fileHashes = <String, String>{
   'libLiteRt-android-arm.so':
@@ -34,7 +34,7 @@ const Map<String, String> fileHashes = <String, String>{
   'libLiteRt-macos-x64.dylib':
       '4a18b66907e7a75b786aac99999fd3c6d92afacf1a55d26c76aa8bdf1c9ae95f',
   'libLiteRt-windows-arm64.dll':
-      'be23649a7ac55300092a005169d17533e2a54f2d5dc9cf6df25d3006e761c42b',
+      '67b1202b99dbf187640da36288a5a3f9fc7e64e5e2c39d617ba28008a6f615b7',
   'libLiteRt-windows-x64.dll':
-      '97d3b850761537daa5247cf12dddaf05568bc5e2edb113ca90be69ccb7c90bf6',
+      '3272e50aeb38332f76f1909d8b05a85f2bff6b39b8835ff4a133cf6356fd95cf',
 };
