@@ -1,3 +1,13 @@
+## 0.1.4-wip
+
+- Build the prebuilt libraries from the LiteRT sources instead of downloading
+  the official ones, and download them from the GitHub releases of this
+  package. They support the CPU only and export only the functions of the
+  bindings, which makes them smaller.
+- Add prebuilt libraries for macOS `x64`, the `x64` iOS simulator, and Android
+  `riscv64`.
+- Use the prebuilt libraries of `binaries-2.4.1-20261207-8d82af497dc0`.
+
 ## 0.1.3
 
 - Move `path` to `dev_dependencies`, as only the tests and tools use it.

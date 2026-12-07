@@ -2,9 +2,9 @@
 
 ## Setup
 
-The default `fetch` build mode downloads the official prebuilt `libLiteRt`
-library automatically on the first build and caches it, so no system install is
-needed on Linux (`arm64`, `x64`), macOS (`arm64`), or Windows (`arm64`, `x64`):
+The default `fetch` build mode downloads the prebuilt `libLiteRt` library
+automatically on the first build and caches it, so no system install is needed
+on Linux (`arm64`, `x64`), macOS (`arm64`, `x64`), or Windows (`arm64`, `x64`):
 
 ```bash
 dart pub get
@@ -30,8 +30,8 @@ The differential conformance tests compare Dart inference against Python
 `ai-edge-litert` (`CompiledModel` and `Interpreter`) and NumPy. They are split
 into `tier1` through `tier4` tags in `dart_test.yaml` and use the Python
 interpreter pointed to by `ORACLE_PYTHON` (install the `ai-edge-litert` release
-matching `version` in `lib/src/hook_helpers/hashes.dart`, and `numpy`, in a
-virtualenv first):
+matching `LITERT_VERSION` in `.github/workflows/artifacts-build.yml`, and
+`numpy`, in a virtualenv first):
 
 ```bash
 ORACLE_PYTHON=.venv/bin/python3 dart test -t tier1
@@ -63,14 +63,24 @@ LiteRT C headers in `third_party/headers/` with:
 dart run tool/ffigen.dart
 ```
 
-## Prebuilt binary hashes
+## Prebuilt libraries
 
-The pinned LiteRT version and SHA-256 digests for the official GCS binaries live
-in `lib/src/hook_helpers/hashes.dart`. New LiteRT releases are picked up
-automatically, see [RELEASING.md](RELEASING.md). To refresh them by hand, run:
+`artifacts-build.yml` builds the libraries from the LiteRT sources, see
+[RELEASING.md](RELEASING.md). The scripts it runs are in `.github/scripts/`.
+To build a library locally, for example for Linux:
 
 ```bash
-dart run tool/regenerate_hashes.dart --version <version>
+LITERT_VERSION=2.4.1 LITERT_COMMIT=<commit> \
+  bash .github/scripts/fetch_litert.sh /tmp/litert-src
+bash .github/scripts/build_litert.sh /tmp/litert-src /tmp/out linux-x64
+```
+
+Then use it with `buildMode: local`. The release tag and the SHA-256 digests of
+the pinned libraries are in `lib/src/hook_helpers/hashes.dart`. To pin a
+release by hand, run:
+
+```bash
+dart run tool/regenerate_hashes.dart --version <tag>
 ```
 
 ## Pull requests

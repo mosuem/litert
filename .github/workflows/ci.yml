@@ -33,11 +33,12 @@ jobs:
         with:
           python-version: '3.12'
 
-      # Installs the ai-edge-litert release matching the pinned LiteRT release.
+      # Installs the ai-edge-litert release matching the LiteRT release which
+      # artifacts-build.yml builds.
       - name: Install Python oracle dependencies
         shell: bash
         run: |
-          litert_version="$(sed -nE "s/^const String version = '([^']+)';\r?$/\1/p" lib/src/hook_helpers/hashes.dart)"
+          litert_version="$(sed -nE "s/^  LITERT_VERSION: '([^']+)'\r?$/\1/p" .github/workflows/artifacts-build.yml)"
           python -m pip install --upgrade pip
           python -m pip install "ai-edge-litert==${litert_version}" numpy
           python -c "import os, sys; f = open(os.environ['GITHUB_ENV'], 'a', encoding='utf-8'); f.write('ORACLE_PYTHON=' + sys.executable + chr(10)); f.close()"
@@ -61,9 +62,11 @@ jobs:
           dart run example/transformer_attention_example.dart
           dart run example/dynamic_multi_signature_example.dart
 
-  # Downloads the official prebuilt libraries of the pinned LiteRT release and
-  # checks that hashes.dart matches them.
+  # Downloads the pinned prebuilt libraries, checks that hashes.dart matches
+  # them, and that they were built from the LiteRT release which
+  # artifacts-build.yml builds.
   prebuilt-binaries:
+    # The name of a required status check.
     name: Check that the pinned libraries match the upstream release
     runs-on: ubuntu-latest
     steps:
@@ -85,3 +88,8 @@ jobs:
           version="$(sed -nE "s/^const String version = '([^']+)';$/\1/p" lib/src/hook_helpers/hashes.dart)"
           dart run tool/regenerate_hashes.dart --version "$version" --output "$RUNNER_TEMP/hashes.dart"
           diff -u lib/src/hook_helpers/hashes.dart "$RUNNER_TEMP/hashes.dart"
+
+      - name: Check the LiteRT release of the pinned libraries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tool/check_prebuilt_binaries.sh

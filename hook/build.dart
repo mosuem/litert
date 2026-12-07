@@ -97,8 +97,11 @@ Future<void> _addLocalAsset({
   final sourceUri = _resolveLocalLibraryUri(
     explicitPath: options.localLibraryPath,
     directoryPath: options.localPath,
-    canonicalName: target.canonicalName,
-    artifactPath: target.artifactPath,
+    candidates: [
+      target.canonicalName,
+      target.artifactPath,
+      ?target.upstreamArtifactPath,
+    ],
   );
 
   final outDir = Directory.fromUri(input.outputDirectory);
@@ -147,8 +150,7 @@ Future<void> _copyIfDifferent(File source, File destination) async {
 Uri _resolveLocalLibraryUri({
   required Uri? explicitPath,
   required Uri? directoryPath,
-  required String canonicalName,
-  required String? artifactPath,
+  required List<String> candidates,
 }) {
   if (explicitPath != null) {
     final file = File.fromUri(explicitPath);
@@ -168,26 +170,18 @@ Uri _resolveLocalLibraryUri({
   }
 
   final normalizedDir = Directory.fromUri(directoryPath).uri;
-  final canonicalFile = File.fromUri(normalizedDir.resolve(canonicalName));
-  if (canonicalFile.existsSync()) {
-    return canonicalFile.uri;
-  }
-
-  if (artifactPath != null) {
-    final artifactFile = File.fromUri(normalizedDir.resolve(artifactPath));
-    if (artifactFile.existsSync()) {
-      return artifactFile.uri;
+  for (final candidate in candidates) {
+    final file = File.fromUri(normalizedDir.resolve(candidate));
+    if (file.existsSync()) {
+      return file.uri;
     }
   }
 
-  final checked = artifactPath == null
-      ? canonicalName
-      : '$canonicalName and $artifactPath';
   throw FileSystemException(
     'Local LiteRT shared library not found in '
     '${Directory.fromUri(normalizedDir).path} '
-    '(checked $checked).',
-    canonicalFile.path,
+    '(checked ${candidates.join(', ')}).',
+    File.fromUri(normalizedDir.resolve(candidates.first)).path,
   );
 }
 
@@ -201,15 +195,6 @@ Future<void> _addFetchedAsset({
   required ArtifactFetcher fetcher,
 }) async {
   final artifactPath = target.artifactPath;
-  if (artifactPath == null) {
-    throw UnsupportedError(
-      'Upstream LiteRT does not publish prebuilt binaries for '
-      '${target.targetKey} on Google Cloud Storage. '
-      'Configure hooks.user_defines.litert with buildMode: local '
-      '(localPath / localLibraryPath) or buildMode: system instead.',
-    );
-  }
-
   final validatedVersion = LiteRtBuildOptions.validateReleaseVersion(
     releaseVersion,
   );

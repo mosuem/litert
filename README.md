@@ -31,8 +31,9 @@ all it takes - no system install or Flutter dependency needed.
 - Both one-shot helpers (`runFloat32`, `runBytes`) and zero-copy reusable
   `TensorBuffer`s (`withLockedBytes`, `run`).
 - Full raw C API available via `package:litert/ffi.dart`.
-- Official prebuilt binaries downloaded automatically via Dart build hooks and
-  verified against pinned SHA-256 digests.
+- Prebuilt libraries for 13 targets, built from the LiteRT sources and
+  downloaded automatically via Dart build hooks, verified against pinned
+  SHA-256 digests.
 - Verified by a 4-tier differential conformance suite comparing Dart outputs
   against Python `ai-edge-litert` (`CompiledModel` and `Interpreter`) and NumPy.
 - In [the benchmarks](https://github.com/mosuem/litert/blob/main/benchmark/RESULTS.md),
@@ -139,16 +140,31 @@ methodology, and correctness checks (146/146 passed).
 
 ## Platforms
 
-The package downloads prebuilt `libLiteRt` binaries from Google's official
-LiteRT releases (`https://storage.googleapis.com/litert/binaries/2.4.1/`) for 10
-targets: Android (`arm`, `arm64`, `x64`), iOS (`arm64`, `arm64` simulator),
-Linux (`arm64`, `x64`), macOS (`arm64`), and Windows (`arm64`, `x64`). They are
-downloaded during the first build, verified against pinned SHA-256 digests, and
-cached.
+The package downloads a prebuilt `libLiteRt` for 13 targets: Android (`arm`,
+`arm64`, `riscv64`, `x64`), iOS (`arm64`, and `arm64` and `x64` simulators),
+Linux (`arm64`, `x64`), macOS (`arm64`, `x64`), and Windows (`arm64`, `x64`).
+It is downloaded from the
+[GitHub releases](https://github.com/mosuem/litert/releases) of this package
+during the first build, verified against pinned SHA-256 digests, and cached.
 
-Upstream LiteRT 2.4.1 does not publish GCS binaries for Intel macOS
-(`macos-x64`) or x64 iOS simulators (`ios-x64-sim`). On those targets, or to use
-a library installed on the system instead, set the build mode in the
+The libraries are built from the LiteRT 2.4.1 sources with CMake by
+[`artifacts-build.yml`](https://github.com/mosuem/litert/blob/main/.github/workflows/artifacts-build.yml).
+They support the CPU only (with XNNPACK), as the package does not use the GPU
+and NPU accelerators, and export only the C functions of the bindings. That
+makes most of them smaller than the official ones, for example 8.0 MB instead
+of 9.5 MB for linux-x64, and 5.1 MB instead of 8.3 MB for iOS. The exception is
+android-arm64 with 6.2 MB instead of 5.7 MB. They need glibc 2.28 on Linux, iOS 13 (14 in the arm64
+simulator), and macOS 11 (10.15 on Intel).
+
+The package has no link hook for tree-shaking. Every model needs
+`LiteRtCreateCompiledModel`, which reaches all the kernels through the op
+resolver, so linking only the functions an application uses saves about 2%.
+In a test on linux-x64, a library exporting all 355 bound functions was
+8.22 MB, one with only the 79 functions of `package:litert/litert.dart`
+8.05 MB, and one with only the four needed to run a model 8.01 MB. Leaving out the kernels which a model does not
+use would need its list of ops at build time, which is not supported.
+
+To use a library installed on the system instead, set the build mode in the
 `pubspec.yaml` of your app:
 
 ```yaml
@@ -180,6 +196,6 @@ Apache-2.0, same as LiteRT.
 ## Contributing
 
 See [CONTRIBUTING.md](https://github.com/mosuem/litert/blob/main/CONTRIBUTING.md)
-for running the tests and updating bindings or binary hashes, and
+for running the tests and updating the bindings or the prebuilt libraries, and
 [RELEASING.md](https://github.com/mosuem/litert/blob/main/RELEASING.md) for how
 releases are published.
