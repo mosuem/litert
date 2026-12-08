@@ -250,11 +250,11 @@ jobs:
             otool -l "$lib" | grep -A4 LC_BUILD_VERSION | grep -qE "minos ${{ matrix.deployment_target }}$"
           done
           accel_lib="artifacts/libLiteRt-accelerated-${{ matrix.target_key }}.dylib"
-          otool -l "$accel_lib" | grep -A2 LC_RPATH | grep -q '@loader_path$'
+          otool -l "$accel_lib" | grep -A2 LC_RPATH | grep -qE 'path @loader_path '
           if [[ "${{ matrix.system }}" == iOS ]]; then
-            otool -l "$accel_lib" | grep -A2 LC_RPATH | grep -q '@loader_path/\.\.$'
+            otool -l "$accel_lib" | grep -A2 LC_RPATH | grep -qE 'path @loader_path/\.\. '
           else
-            otool -l "$accel_lib" | grep -A2 LC_RPATH | grep -q '@loader_path/\.\./\.\./\.\.$'
+            otool -l "$accel_lib" | grep -A2 LC_RPATH | grep -qE 'path @loader_path/\.\./\.\./\.\. '
           fi
           metal="artifacts/libLiteRtMetalAccelerator-${{ matrix.target_key }}.dylib"
           if [[ -f "$metal" ]]; then
@@ -462,8 +462,10 @@ jobs:
             MSYS_NO_PATHCONV=1 dumpbin /headers "$lib" | grep -i machine
           done
           gpu="artifacts/libLiteRtWebGpuAccelerator-${{ matrix.target_key }}.dll"
-          bash .github/scripts/check_artifacts.sh pe "$gpu" --accelerator
-          MSYS_NO_PATHCONV=1 dumpbin /headers "$gpu" | grep -i machine
+          if [[ -f "$gpu" ]]; then
+            bash .github/scripts/check_artifacts.sh pe "$gpu" --accelerator
+            MSYS_NO_PATHCONV=1 dumpbin /headers "$gpu" | grep -i machine
+          fi
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
@@ -594,7 +596,6 @@ jobs:
             libLiteRtWebGpuAccelerator-linux-x64.so
             libLiteRtWebGpuAccelerator-linux-arm64.so
             libLiteRtWebGpuAccelerator-windows-x64.dll
-            libLiteRtWebGpuAccelerator-windows-arm64.dll
             libLiteRtMetalAccelerator-macos-arm64.dylib
             libLiteRtMetalAccelerator-ios-arm64.dylib
             libLiteRtMetalAccelerator-ios-arm64-sim.dylib

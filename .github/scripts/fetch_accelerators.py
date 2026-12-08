@@ -47,11 +47,6 @@ PYPI_TARGETS = {
         'ai_edge_litert/libLiteRtWebGpuAccelerator.dll',
         'libLiteRtWebGpuAccelerator-windows-x64.dll',
     ),
-    'windows-arm64': (
-        lambda fn: fn.endswith('-win_arm64.whl'),
-        'ai_edge_litert/libLiteRtWebGpuAccelerator.dll',
-        'libLiteRtWebGpuAccelerator-windows-arm64.dll',
-    ),
 }
 
 MAVEN_TARGETS = {
@@ -87,7 +82,16 @@ APPLE_TARGETS = {
     ),
 }
 
-UNSUPPORTED_GPU_TARGETS = {'macos-x64', 'ios-x64-sim', 'android-riscv64'}
+# Targets without a self-contained upstream GPU accelerator binary:
+# - macos-x64, ios-x64-sim, android-riscv64: no upstream GPU accelerator shipped.
+# - windows-arm64: upstream ai-edge-litert win_arm64 wheel dynamically links
+#   against webgpu_dawn.dll (not shipped in the wheel) and MSVC runtime DLLs.
+UNSUPPORTED_GPU_TARGETS = {
+    'macos-x64',
+    'ios-x64-sim',
+    'android-riscv64',
+    'windows-arm64',
+}
 
 
 def download(url: str, *, expected_sha256: str | None = None) -> bytes:
