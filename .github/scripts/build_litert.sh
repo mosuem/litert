@@ -1,17 +1,21 @@
 #!/usr/bin/env bash
 # Builds libLiteRt for a single target from the LiteRT sources and copies it
 # into <out-dir> under its release file name, for example
-# libLiteRt-linux-x64.so, libLiteRt-macos-arm64.dylib or
-# libLiteRt-windows-x64.dll.
+# libLiteRt-linux-x64.so (VARIANT=cpu) or libLiteRt-accelerated-linux-x64.so
+# (VARIANT=accelerated).
 #
-# The build is CPU only (XNNPACK), as package:litert does not use the GPU and
-# NPU accelerators. patch_litert.py makes the library export exactly the
-# functions of the Dart bindings, and drops the code they do not reach.
+# VARIANT=cpu (default) builds CPU only (XNNPACK). VARIANT=accelerated enables
+# GPU and NPU accelerator loading (without downloading vendor NPU SDKs) and
+# sets an $ORIGIN / @loader_path rpath so sibling accelerator libraries are
+# found automatically. In both variants, patch_litert.py makes the library
+# export exactly the functions of the Dart bindings, and drops the code they
+# do not reach.
 #
 # Usage:
 #   build_litert.sh <litert-src-dir> <out-dir> <target-key> [cmake-args...]
 #
 # Environment:
+#   VARIANT     cpu (default) | accelerated
 #   STRIP       strip binary for ELF targets (default: strip)
 #   BUILD_DIR   build directory (default: a temporary directory)
 set -euo pipefail
@@ -20,6 +24,24 @@ src_dir="$(cd "$1" && pwd)"
 out_dir="$2"
 target_key="$3"
 shift 3
+
+variant="${VARIANT:-cpu}"
+case "$variant" in
+  cpu)
+    enable_gpu=OFF
+    enable_npu=OFF
+    out_prefix="libLiteRt-${target_key}"
+    ;;
+  accelerated)
+    enable_gpu=ON
+    enable_npu=ON
+    out_prefix="libLiteRt-accelerated-${target_key}"
+    ;;
+  *)
+    echo "Unknown VARIANT '$variant' (expected 'cpu' or 'accelerated')." >&2
+    exit 1
+    ;;
+esac
 
 mkdir -p "$out_dir"
 out_dir="$(cd "$out_dir" && pwd)"
@@ -57,8 +79,9 @@ cmake_args=(
   -G Ninja
   -DCMAKE_BUILD_TYPE=Release
   -DCMAKE_POLICY_VERSION_MINIMUM=3.5
-  -DLITERT_ENABLE_GPU=OFF
-  -DLITERT_ENABLE_NPU=OFF
+  "-DLITERT_ENABLE_GPU=${enable_gpu}"
+  "-DLITERT_ENABLE_NPU=${enable_npu}"
+  -DLITERT_ENABLE_ALL_VENDORS=OFF
   -DLITERT_BUILD_TESTS=OFF
 )
 case "$target_key" in
@@ -90,6 +113,13 @@ case "$target_key" in
   linux-*)
     # No dependency on the C++ runtime of the build machine.
     cmake_args+=("-DCMAKE_SHARED_LINKER_FLAGS=-static-libstdc++ -static-libgcc -Wl,--as-needed")
+    if [[ "$variant" == "accelerated" ]]; then
+      # Allow dlopen of sibling accelerator libraries (e.g.
+      # libLiteRtWebGpuAccelerator.so) bundled in the same directory.
+      # Passing $ORIGIN via CMAKE_BUILD_RPATH lets CMake escape it properly
+      # for Ninja (unlike raw -Wl,-rpath,$ORIGIN in CMAKE_SHARED_LINKER_FLAGS).
+      cmake_args+=('-DCMAKE_BUILD_RPATH=$ORIGIN')
+    fi
     ;;
   android-*)
     # 16 KB pages are required for Android 15+ devices.
@@ -98,6 +128,11 @@ case "$target_key" in
       -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON
       "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,--as-needed -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384"
     )
+    ;;
+  macos-* | ios-*)
+    # Reserve Mach-O header space so Flutter's framework bundler can rewrite
+    # install names to @rpath/LiteRt.framework/LiteRt and we can add rpaths.
+    cmake_args+=("-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-headerpad_max_install_names")
     ;;
 esac
 if [[ $# -gt 0 ]]; then
@@ -111,15 +146,27 @@ cmake --build "$build_dir" --target litert_runtime_c_api_shared_lib \
 case "$target_key" in
   linux-* | android-*)
     built="$build_dir/c/libLiteRt.so"
-    out_file="$out_dir/libLiteRt-${target_key}.so"
+    out_file="$out_dir/${out_prefix}.so"
     cp "$built" "$out_file"
     "${STRIP:-strip}" --strip-unneeded "$out_file"
     ;;
   macos-* | ios-*)
     built="$build_dir/c/libLiteRt.dylib"
-    out_file="$out_dir/libLiteRt-${target_key}.dylib"
+    out_file="$out_dir/${out_prefix}.dylib"
     cp "$built" "$out_file"
     install_name_tool -id "@rpath/libLiteRt.dylib" "$out_file"
+    if [[ "$variant" == "accelerated" ]]; then
+      # Allow @rpath dlopen of sibling accelerator libraries both in flat pure
+      # Dart directories (@loader_path) and inside Flutter Frameworks bundles:
+      # - iOS:   Frameworks/LiteRt.framework/LiteRt -> @loader_path/..
+      # - macOS: Frameworks/LiteRt.framework/Versions/A/LiteRt -> @loader_path/../../..
+      install_name_tool -add_rpath "@loader_path" "$out_file"
+      if [[ "$target_key" == ios-* ]]; then
+        install_name_tool -add_rpath "@loader_path/.." "$out_file"
+      else
+        install_name_tool -add_rpath "@loader_path/../../.." "$out_file"
+      fi
+    fi
     strip -x "$out_file"
     # install_name_tool and strip invalidate the signature. Arm64 code needs
     # at least an ad hoc signature to load, and Xcode re-signs it when it
@@ -128,7 +175,7 @@ case "$target_key" in
     ;;
   windows-*)
     built="$(find "$build_dir/c" -maxdepth 2 \( -name LiteRt.dll -o -name libLiteRt.dll \) | head -n1)"
-    out_file="$out_dir/libLiteRt-${target_key}.dll"
+    out_file="$out_dir/${out_prefix}.dll"
     cp "$built" "$out_file"
     ;;
   *)
