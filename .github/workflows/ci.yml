@@ -259,7 +259,7 @@ jobs:
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           disable-animations: true
           script: |
-            set -euxo pipefail
+            set -eux
             adb shell mkdir -p /data/local/tmp/litert_gpu_test
             adb push smoke_test_android /data/local/tmp/litert_gpu_test/smoke_test
             adb push artifacts/libLiteRt-accelerated-android-x64.so /data/local/tmp/litert_gpu_test/libLiteRt.so
