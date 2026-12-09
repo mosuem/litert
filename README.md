@@ -206,6 +206,11 @@ License 2.0. Their license and third-party notices are in the
 `LICENSE-litert-gpu.txt` and `THIRD_PARTY_NOTICE-litert-gpu.txt`, include them
 when you distribute your app.
 
+WebGPU on Windows uses Direct3D 12 and needs the DirectX shader compiler,
+`dxcompiler.dll` and `dxil.dll`, which are not bundled. Running on the GPU on
+Windows is not tested, as Dawn could not load the shader compiler on the
+GitHub runners.
+
 `accelerator: gpu` applies to the default `fetch` build mode only.
 
 ### System and local libraries

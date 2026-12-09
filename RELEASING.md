@@ -40,7 +40,8 @@ a C smoke test runs a model on Linux, macOS and in the iOS simulators, also on
 the GPU with Metal on macOS arm64 and with WebGPU on Mesa's software Vulkan
 driver on Linux, and the examples run through the build hook in `local` mode
 on all six desktop targets. The `gpu` job of `ci.yml` runs `test/gpu_test.dart`
-with the pinned libraries of `accelerator: gpu`. On `main`, it publishes them as an immutable
+with the pinned libraries of `accelerator: gpu` on Linux and macOS, and the
+other tests on the CPU on Windows, where WebGPU does not work on the runners. On `main`, it publishes them as an immutable
 `binaries-<LiteRT version>-<date>-<commit>` release and opens a pull request
 which pins their tag and hashes in `lib/src/hook_helpers/hashes.dart`.
 
