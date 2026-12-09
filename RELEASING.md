@@ -36,13 +36,13 @@ the LiteRT version that `artifacts-build.yml` pins.
 
 ## Updates and releases
 
-1. Every day, `upstream-update.yml` checks for a new LiteRT release
-   (`v<major>.<minor>.<patch>` tags of google-ai-edge/LiteRT, other releases
-   such as `litert-quantizer-*` are ignored). If there is one, it opens a pull
-   request which updates `LITERT_VERSION` and `LITERT_COMMIT` in
-   `artifacts-build.yml` and the changelog. If the C API changed, the pull
-   request needs the updated headers and bindings, see
-   [CONTRIBUTING.md](CONTRIBUTING.md).
+1. Every six hours and after each push to `main`, `upstream-update.yml` checks
+   for a new LiteRT release (`v<major>.<minor>.<patch>` tags of
+   google-ai-edge/LiteRT, other releases such as `litert-quantizer-*` are
+   ignored). If there is one, it opens a pull request which updates
+   `LITERT_VERSION` and `LITERT_COMMIT` in `artifacts-build.yml` and the
+   changelog. If the C API changed, the pull request needs the updated headers
+   and bindings, see [CONTRIBUTING.md](CONTRIBUTING.md).
 2. Once that is merged, `artifacts-build.yml` publishes the new libraries and
    opens the pin pull request.
 3. Once the pin pull request is merged, `release.yml` opens a pull request
