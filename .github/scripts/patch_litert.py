@@ -25,6 +25,26 @@ import re
 import sys
 
 
+# External accelerator plugins (such as custom Core ML / NPU delegates)
+# register themselves at runtime through LiteRT's C accelerator-registration
+# API and re-register the built-in XNNPACK CPU accelerator definition for
+# ordering. Export these alongside the Dart-bound C API functions.
+EXTRA_FUNCTION_EXPORTS = (
+    'LiteRtCreateAccelerator',
+    'LiteRtDestroyAccelerator',
+    'LiteRtRegisterAccelerator',
+    'LiteRtSetAcceleratorGetHardwareSupport',
+    'LiteRtSetAcceleratorGetName',
+    'LiteRtSetAcceleratorGetVersion',
+    'LiteRtSetDelegateFunction',
+    'LiteRtSetIsAcceleratorDelegateResponsibleForJitCompilation',
+    'LiteRtWrapDelegate',
+)
+EXTRA_DATA_EXPORTS = (
+    'LiteRtStaticLinkedAcceleratorXnnpackDef',
+)
+
+
 def bound_functions(bindings: pathlib.Path) -> list[str]:
     source = bindings.read_text()
     names = re.findall(r'^external\s[^;{]*?\b(LiteRt\w+)\(', source, re.M)
@@ -42,7 +62,12 @@ def replace_once(text: str, old: str, new: str, path: pathlib.Path) -> str:
 def main() -> None:
     source, bindings, out = (pathlib.Path(arg).resolve() for arg in sys.argv[1:4])
     out.mkdir(parents=True, exist_ok=True)
-    symbols = bound_functions(bindings)
+    data_exports = set(EXTRA_DATA_EXPORTS)
+    symbols = sorted(
+        set(bound_functions(bindings))
+        | set(EXTRA_FUNCTION_EXPORTS)
+        | data_exports
+    )
 
     (out / 'symbols.txt').write_text(''.join(f'{s}\n' for s in symbols))
     (out / 'exports.lds').write_text(
@@ -52,7 +77,11 @@ def main() -> None:
     )
     (out / 'exports.txt').write_text(''.join(f'_{s}\n' for s in symbols))
     (out / 'exports.def').write_text(
-        'EXPORTS\n' + ''.join(f'    {s}\n' for s in symbols)
+        'EXPORTS\n'
+        + ''.join(
+            f'    {s} DATA\n' if s in data_exports else f'    {s}\n'
+            for s in symbols
+        )
     )
 
     cmake = source / 'litert' / 'c' / 'CMakeLists.txt'

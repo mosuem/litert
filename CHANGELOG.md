@@ -1,5 +1,9 @@
 ## 0.1.6-wip
 
+- Export LiteRT's C accelerator-registration symbols and
+  `LiteRtStaticLinkedAcceleratorXnnpackDef` so external accelerator plugins can
+  register against `libLiteRt`, and lower Android `arm`, `arm64`, and `x64`
+  builds to API 24.
 - Document how to stage `dxcompiler.dll` and `dxil.dll` for WebGPU on Windows,
   and expand GPU CI coverage across Windows, iOS simulator, Apple frameworks,
   and Android emulator.
