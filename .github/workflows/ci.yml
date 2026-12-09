@@ -109,6 +109,19 @@ jobs:
                 accelerator: gpu
           EOF
           dart pub get
+          dart run example/litert_example.dart
+
+      # WebGPU on Windows uses D3D12, whose shader compiler is not part of
+      # Windows. Copy the one of the Windows SDK next to the accelerator.
+      - name: Add the DirectX shader compiler
+        if: runner.os == 'Windows'
+        run: |
+          set -euo pipefail
+          dxc="$(ls -d "/c/Program Files (x86)/Windows Kits/10/bin/"10.*/x64 | sort -V | tail -n 1)"
+          ls "$dxc"/dx*.dll
+          dir="$(dirname "$(find .dart_tool/hooks_runner/shared/litert -name libLiteRtWebGpuAccelerator.dll | head -n 1)")"
+          cp "$dxc/dxcompiler.dll" "$dxc/dxil.dll" "$dir/"
+          ls "$dir"
 
       - name: Run the tests on the GPU
         if: matrix.gpu
