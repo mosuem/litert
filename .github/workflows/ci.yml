@@ -216,7 +216,7 @@ jobs:
           xcrun simctl spawn "${UDID}" "$PWD/smoke_test_ios" "$PWD/ios-app/Frameworks/LiteRt.framework/LiteRt" "$PWD/example/add_simple.tflite" gpu
 
   # Smoke-tests the pinned Android x64 libraries on an Android emulator with
-  # SwiftShader OpenGL ES.
+  # ANGLE on SwiftShader Vulkan (OpenGL ES 3.1+ compute shaders).
   gpu-android-emulator:
     name: Test GPU libraries (Android x64 emulator)
     runs-on: ubuntu-24.04
@@ -256,7 +256,7 @@ jobs:
           api-level: 34
           arch: x86_64
           target: google_apis
-          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          emulator-options: -no-snapshot-save -no-window -gpu swangle_indirect -noaudio -no-boot-anim
           disable-animations: true
           script: |
             set -eux
