@@ -82,6 +82,9 @@ APPLE_TARGETS = {
     ),
 }
 
+# The target whose job also writes the license and notices of the accelerators.
+NOTICE_TARGET = 'android-arm64'
+
 # Targets without a self-contained upstream GPU accelerator binary:
 # - macos-x64, ios-x64-sim, android-riscv64: no upstream GPU accelerator shipped.
 # - windows-arm64: upstream ai-edge-litert win_arm64 wheel dynamically links
@@ -172,6 +175,16 @@ def fetch_maven(version: str, target_key: str, out_dir: pathlib.Path) -> pathlib
     data = download(url)
     out_file = out_dir / out_name
     extract_member(data, member, out_file)
+    if target_key == NOTICE_TARGET:
+        # The accelerator binaries are redistributed, so their license and
+        # notices are, too. The AAR has the notices of the whole GPU stack
+        # (Dawn, Vulkan, OpenCL, ...), the wheel and the xcframework have none.
+        extract_member(data, 'LICENSE', out_dir / 'LICENSE-litert-gpu.txt')
+        extract_member(
+            data,
+            'THIRD_PARTY_NOTICE.txt',
+            out_dir / 'THIRD_PARTY_NOTICE-litert-gpu.txt',
+        )
     return out_file
 
 
