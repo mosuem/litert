@@ -1,4 +1,4 @@
-## 0.1.5-wip
+## 0.1.5
 
 - Add the `accelerator: gpu` user-define, which bundles a `libLiteRt` with GPU
   support and the GPU accelerator of upstream LiteRT, for running models with
