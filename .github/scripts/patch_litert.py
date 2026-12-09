@@ -119,6 +119,23 @@ def main() -> None:
         f'LINK_DEPENDS "{lds}")',
         cmake,
     )
+    # iOS has no OpenGL framework, and Apple targets use Metal rather than
+    # OpenGL even when LITERT_ENABLE_GPU=ON.
+    text = replace_once(
+        text,
+        'INTERFACE "-framework Metal" "-framework Foundation" "-framework OpenGL")',
+        'INTERFACE "-framework Metal" "-framework Foundation")',
+        cmake,
+    )
+    text = replace_once(
+        text,
+        '  if(APPLE)\n'
+        '    target_link_libraries(litert_runtime_c_api_shared_lib PRIVATE "-framework OpenGL")',
+        '  if(APPLE)\n'
+        '    # OpenGL is absent on iOS; Apple GPU builds use Metal instead.\n'
+        '    target_link_libraries(litert_runtime_c_api_shared_lib PRIVATE "-framework Metal" "-framework Foundation")',
+        cmake,
+    )
     cmake.write_text(text)
     print(f'Patched {cmake} to export {len(symbols)} functions.')
 
@@ -136,6 +153,106 @@ def main() -> None:
             runtime,
         )
     )
+
+    # Make GPU accelerator discovery work out of the box across Dart and
+    # Flutter native-asset layouts without requiring callers to pass
+    # kLiteRtEnvOptionTagRuntimeLibraryDir:
+    # - On iOS and macOS, Flutter packages bundled code assets as
+    #   Frameworks/<Name>.framework/<Name>, whereas pure Dart places bare
+    #   dylibs side by side. Adding @rpath entries lets dyld resolve both
+    #   layouts (via the app's Frameworks rpath and libLiteRt's @loader_path).
+    # - On Windows, LoadLibraryA does not search libLiteRt.dll's own directory
+    #   (e.g. .dart_tool/hooks_runner/shared/... during `dart run`), so resolve
+    #   libLiteRt.dll's directory via GetModuleHandleExA when no explicit
+    #   runtime_lib_path was configured.
+    gpu_registry = (
+        source / 'litert' / 'runtime' / 'accelerators' / 'gpu_registry.cc'
+    )
+    original_gpu = gpu_registry.with_name('gpu_registry.cc.orig')
+    if not original_gpu.exists():
+        original_gpu.write_text(gpu_registry.read_text())
+    gpu_text = original_gpu.read_text()
+    gpu_text = replace_once(
+        gpu_text,
+        '#include "litert/runtime/accelerators/registration_helper.h"\n',
+        '#include "litert/runtime/accelerators/registration_helper.h"\n'
+        '#if defined(LITERT_WINDOWS_OS)\n'
+        '#include <windows.h>\n'
+        '#endif\n',
+        gpu_registry,
+    )
+    gpu_text = replace_once(
+        gpu_text,
+        '#elif TARGET_OS_IPHONE\n'
+        '#if LITERT_HAS_METAL_SUPPORT\n'
+        '      "libLiteRtMetalAccelerator" SO_EXT,\n'
+        '      // Inside an Apple framework bundle the executable is named after the\n'
+        '      // bundle, so the accelerator ships as\n'
+        '      // LiteRtMetalAccelerator.framework/LiteRtMetalAccelerator.\n'
+        '      "LiteRtMetalAccelerator",\n'
+        '#endif  // LITERT_HAS_METAL_SUPPORT',
+        '#elif TARGET_OS_IPHONE\n'
+        '#if LITERT_HAS_METAL_SUPPORT\n'
+        '      "libLiteRtMetalAccelerator" SO_EXT,\n'
+        '      "@rpath/LiteRtMetalAccelerator.framework/LiteRtMetalAccelerator",\n'
+        '      "@rpath/libLiteRtMetalAccelerator" SO_EXT,\n'
+        '      "LiteRtMetalAccelerator.framework/LiteRtMetalAccelerator",\n'
+        '      // Inside an Apple framework bundle the executable is named after the\n'
+        '      // bundle, so the accelerator ships as\n'
+        '      // LiteRtMetalAccelerator.framework/LiteRtMetalAccelerator.\n'
+        '      "LiteRtMetalAccelerator",\n'
+        '#endif  // LITERT_HAS_METAL_SUPPORT',
+        gpu_registry,
+    )
+    gpu_text = replace_once(
+        gpu_text,
+        '#if LITERT_HAS_METAL_SUPPORT\n'
+        '      "libLiteRtMetalAccelerator" SO_EXT,\n'
+        '      // As on iOS, the macOS framework bundle ships the accelerator as\n'
+        '      // LiteRtMetalAccelerator.framework/LiteRtMetalAccelerator.\n'
+        '      "LiteRtMetalAccelerator",\n'
+        '#endif  // LITERT_HAS_METAL_SUPPORT',
+        '#if LITERT_HAS_METAL_SUPPORT\n'
+        '      "libLiteRtMetalAccelerator" SO_EXT,\n'
+        '      "@rpath/LiteRtMetalAccelerator.framework/LiteRtMetalAccelerator",\n'
+        '      "@rpath/libLiteRtMetalAccelerator" SO_EXT,\n'
+        '      "LiteRtMetalAccelerator.framework/LiteRtMetalAccelerator",\n'
+        '      // As on iOS, the macOS framework bundle ships the accelerator as\n'
+        '      // LiteRtMetalAccelerator.framework/LiteRtMetalAccelerator.\n'
+        '      "LiteRtMetalAccelerator",\n'
+        '#endif  // LITERT_HAS_METAL_SUPPORT',
+        gpu_registry,
+    )
+    gpu_text = replace_once(
+        gpu_text,
+        '    if (option.has_value() && option->type == kLiteRtAnyTypeString) {\n'
+        '      runtime_lib_path = option->str_value;\n'
+        '    }\n',
+        '    if (option.has_value() && option->type == kLiteRtAnyTypeString) {\n'
+        '      runtime_lib_path = option->str_value;\n'
+        '    }\n'
+        '#if defined(LITERT_WINDOWS_OS)\n'
+        '    if (runtime_lib_path.empty()) {\n'
+        '      HMODULE self_module = nullptr;\n'
+        '      if (GetModuleHandleExA(\n'
+        '              GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |\n'
+        '                  GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,\n'
+        '              reinterpret_cast<LPCSTR>(&RegisterGpuAccelerator),\n'
+        '              &self_module)) {\n'
+        '        std::string module_path(4096, \'\\0\');\n'
+        '        DWORD length = GetModuleFileNameA(\n'
+        '            self_module, module_path.data(),\n'
+        '            static_cast<DWORD>(module_path.size()));\n'
+        '        if (length > 0 && length < module_path.size()) {\n'
+        '          module_path.resize(length);\n'
+        '          runtime_lib_path = std::filesystem::path(module_path).parent_path();\n'
+        '        }\n'
+        '      }\n'
+        '    }\n'
+        '#endif  // defined(LITERT_WINDOWS_OS)\n',
+        gpu_registry,
+    )
+    gpu_registry.write_text(gpu_text)
 
 
 if __name__ == '__main__':

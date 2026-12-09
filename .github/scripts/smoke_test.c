@@ -3,9 +3,9 @@
 
 // Smoke test for a prebuilt libLiteRt: loads it at runtime, compiles
 // example/add_simple.tflite (out = in + in on a 2x2 float32 tensor) for the
-// CPU, runs it and checks the result.
+// CPU (or with `gpu`, for the GPU only), runs it and checks the result.
 //
-// Usage: smoke_test <libLiteRt> <add_simple.tflite>
+// Usage: smoke_test <libLiteRt> <add_simple.tflite> [cpu|gpu]
 //
 // Build against the C headers in third_party/headers, for example:
 //   cc -I third_party/headers -o smoke_test .github/scripts/smoke_test.c -ldl
@@ -42,8 +42,20 @@ static void* load(const char* name) {
   } while (0)
 
 int main(int argc, char** argv) {
-  if (argc != 3) {
-    fprintf(stderr, "Usage: %s <libLiteRt> <add_simple.tflite>\n", argv[0]);
+  if (argc != 3 && argc != 4) {
+    fprintf(stderr, "Usage: %s <libLiteRt> <add_simple.tflite> [cpu|gpu]\n",
+            argv[0]);
+    return 2;
+  }
+  const char* accelerator = argc == 4 ? argv[3] : "cpu";
+  LiteRtHwAcceleratorSet accelerators;
+  if (strcmp(accelerator, "cpu") == 0) {
+    accelerators = kLiteRtHwAcceleratorCpu;
+  } else if (strcmp(accelerator, "gpu") == 0) {
+    // No CPU fallback, so this fails unless the GPU accelerator loads.
+    accelerators = kLiteRtHwAcceleratorGpu;
+  } else {
+    fprintf(stderr, "Unknown accelerator %s\n", accelerator);
     return 2;
   }
   library = dlopen(argv[1], RTLD_NOW | RTLD_LOCAL);
@@ -78,7 +90,7 @@ int main(int argc, char** argv) {
   CHECK(pLiteRtCreateModelFromFile(env, argv[2], &model));
   LiteRtOptions options;
   CHECK(pLiteRtCreateOptions(&options));
-  CHECK(pLiteRtSetOptionsHardwareAccelerators(options, kLiteRtHwAcceleratorCpu));
+  CHECK(pLiteRtSetOptionsHardwareAccelerators(options, accelerators));
   LiteRtCompiledModel compiled;
   CHECK(pLiteRtCreateCompiledModel(env, model, options, &compiled));
 
@@ -132,6 +144,6 @@ int main(int argc, char** argv) {
   pLiteRtDestroyOptions(options);
   pLiteRtDestroyModel(model);
   pLiteRtDestroyEnvironment(env);
-  printf("Smoke test passed for %s\n", argv[1]);
+  printf("Smoke test passed for %s on the %s\n", argv[1], accelerator);
   return 0;
 }

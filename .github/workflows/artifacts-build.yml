@@ -18,8 +18,13 @@ name: Build and Release LiteRT Prebuilt Artifacts
 # version whose pinned libraries were built from another LiteRT release, so
 # merge the pin pull request before releasing the package.
 #
-# The libraries are built with CMake, CPU only (XNNPACK), and export exactly
-# the C functions of the Dart bindings. See .github/scripts/build_litert.sh.
+# The libraries are built with CMake and export exactly the C functions of the
+# Dart bindings. Every target gets a CPU-only (XNNPACK) libLiteRt. The targets
+# for which upstream ships a GPU accelerator (matrix.gpu) also get a libLiteRt
+# with GPU and NPU support, and the upstream GPU accelerator library is
+# mirrored next to it (WebGPU on Linux and Windows, Metal on Apple, OpenCL and
+# OpenGL on Android). See .github/scripts/build_litert.sh and
+# .github/scripts/fetch_accelerators.py.
 
 on:
   push:
@@ -79,7 +84,7 @@ jobs:
     if: needs.changes.outputs.native == 'true'
     name: Build ${{ matrix.target_key }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 120
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
@@ -87,9 +92,11 @@ jobs:
           - target_key: linux-x64
             runner: ubuntu-24.04
             image: quay.io/pypa/manylinux_2_28_x86_64
+            gpu: true
           - target_key: linux-arm64
             runner: ubuntu-24.04-arm
             image: quay.io/pypa/manylinux_2_28_aarch64
+            gpu: true
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -99,28 +106,54 @@ jobs:
 
       # manylinux_2_28 (glibc 2.28) keeps the library loadable on older
       # distributions. Its GCC toolset is new enough for C++20.
-      - name: Build libLiteRt (manylinux_2_28 container)
+      - name: Build libLiteRt CPU and accelerated variants (manylinux_2_28 container)
         run: |
           docker run --rm -v "$PWD:/work" -w /work "${{ matrix.image }}" bash -euxo pipefail -c '
             export PATH="/opt/python/cp312-cp312/bin:$PATH"
             pip install --quiet cmake==3.31.6 ninja
-            BUILD_DIR=/tmp/build bash .github/scripts/build_litert.sh \
+            VARIANT=cpu BUILD_DIR=/tmp/build-cpu bash .github/scripts/build_litert.sh \
               litert-src artifacts "${{ matrix.target_key }}"
-            cp /tmp/build/exports/symbols.txt artifacts-symbols.txt
+            cp /tmp/build-cpu/exports/symbols.txt artifacts-symbols.txt
+            rm -rf /tmp/build-cpu
+            VARIANT=accelerated BUILD_DIR=/tmp/build-accel bash .github/scripts/build_litert.sh \
+              litert-src artifacts "${{ matrix.target_key }}"
+            rm -rf /tmp/build-accel
           '
           sudo chown -R "$(id -u):$(id -g)" artifacts litert-src artifacts-symbols.txt
+
+      - name: Fetch GPU accelerator library
+        run: python3 .github/scripts/fetch_accelerators.py artifacts "${{ matrix.target_key }}"
 
       - name: Check exported symbols and linkage
         env:
           MAX_GLIBC: '2.28'
         run: |
+          set -euxo pipefail
           bash .github/scripts/check_artifacts.sh elf \
             "artifacts/libLiteRt-${{ matrix.target_key }}.so" artifacts-symbols.txt
+          accel="artifacts/libLiteRt-accelerated-${{ matrix.target_key }}.so"
+          bash .github/scripts/check_artifacts.sh elf "$accel" artifacts-symbols.txt
+          readelf -d "$accel" | grep -E 'RPATH|RUNPATH' | grep -q '\$ORIGIN'
+          bash .github/scripts/check_artifacts.sh elf \
+            "artifacts/libLiteRtWebGpuAccelerator-${{ matrix.target_key }}.so" --accelerator
 
+      # Mesa's lavapipe is a software Vulkan driver, so WebGPU (Dawn on
+      # Vulkan) runs on the GPU-less runner. The libraries get the names the
+      # hook gives them, as libLiteRt looks for the accelerator by name next
+      # to itself.
       - name: Smoke test
         run: |
+          set -euxo pipefail
           gcc -O1 -I third_party/headers -o smoke_test .github/scripts/smoke_test.c -ldl -lm
           ./smoke_test "$PWD/artifacts/libLiteRt-${{ matrix.target_key }}.so" example/add_simple.tflite
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers
+          mkdir gpu
+          cp "artifacts/libLiteRt-accelerated-${{ matrix.target_key }}.so" gpu/libLiteRt.so
+          cp "artifacts/libLiteRtWebGpuAccelerator-${{ matrix.target_key }}.so" gpu/libLiteRtWebGpuAccelerator.so
+          ./smoke_test "$PWD/gpu/libLiteRt.so" example/add_simple.tflite cpu
+          VK_ICD_FILENAMES="$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -n 1)" \
+            ./smoke_test "$PWD/gpu/libLiteRt.so" example/add_simple.tflite gpu
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
@@ -134,7 +167,7 @@ jobs:
     if: needs.changes.outputs.native == 'true'
     name: Build ${{ matrix.target_key }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 150
+    timeout-minutes: 240
     strategy:
       fail-fast: false
       matrix:
@@ -147,6 +180,7 @@ jobs:
             deployment_target: '11.0'
             platform: MACOS
             platform_id: '1'
+            gpu: true
           - target_key: macos-x64
             runner: macos-15-intel
             system: Darwin
@@ -163,6 +197,7 @@ jobs:
             deployment_target: '13.0'
             platform: IOS
             platform_id: '2'
+            gpu: true
           # The arm64 simulator needs iOS 14 or later.
           - target_key: ios-arm64-sim
             runner: macos-15
@@ -174,6 +209,7 @@ jobs:
             platform_id: '7'
             simulator_smoke: true
             clang_target: arm64-apple-ios14.0-simulator
+            gpu: true
           - target_key: ios-x64-sim
             runner: macos-15-intel
             system: iOS
@@ -194,7 +230,7 @@ jobs:
       - name: Download LiteRT sources
         run: bash .github/scripts/fetch_litert.sh litert-src
 
-      - name: Build libLiteRt
+      - name: Build libLiteRt CPU and accelerated variants
         run: |
           set -euxo pipefail
           args=(
@@ -210,27 +246,63 @@ jobs:
           elif [[ "${{ matrix.arch }}" == x86_64 ]]; then
             args+=(-DCMAKE_SYSTEM_PROCESSOR=x86_64)
           fi
-          BUILD_DIR="$RUNNER_TEMP/build" bash .github/scripts/build_litert.sh \
+          VARIANT=cpu BUILD_DIR="$RUNNER_TEMP/build-cpu" bash .github/scripts/build_litert.sh \
             litert-src artifacts "${{ matrix.target_key }}" "${args[@]}"
-          cp "$RUNNER_TEMP/build/exports/symbols.txt" artifacts-symbols.txt
+          cp "$RUNNER_TEMP/build-cpu/exports/symbols.txt" artifacts-symbols.txt
+          rm -rf "$RUNNER_TEMP/build-cpu"
+          if [[ "${{ matrix.gpu }}" == true ]]; then
+            VARIANT=accelerated BUILD_DIR="$RUNNER_TEMP/build-accel" bash .github/scripts/build_litert.sh \
+              litert-src artifacts "${{ matrix.target_key }}" "${args[@]}"
+            rm -rf "$RUNNER_TEMP/build-accel"
+          fi
+
+      - name: Fetch GPU accelerator library
+        if: matrix.gpu
+        run: python3 .github/scripts/fetch_accelerators.py artifacts "${{ matrix.target_key }}"
 
       - name: Check exported symbols and platform
         run: |
           set -euxo pipefail
-          lib="artifacts/libLiteRt-${{ matrix.target_key }}.dylib"
-          bash .github/scripts/check_artifacts.sh macho "$lib" artifacts-symbols.txt
-          otool -l "$lib" | grep -A4 LC_BUILD_VERSION | grep -qE "platform (${{ matrix.platform }}|${{ matrix.platform_id }})$"
-          otool -l "$lib" | grep -A4 LC_BUILD_VERSION | grep -qE "minos ${{ matrix.deployment_target }}$"
+          libs=("artifacts/libLiteRt-${{ matrix.target_key }}.dylib")
+          accel_lib="artifacts/libLiteRt-accelerated-${{ matrix.target_key }}.dylib"
+          if [[ "${{ matrix.gpu }}" == true ]]; then libs+=("$accel_lib"); fi
+          for lib in "${libs[@]}"; do
+            bash .github/scripts/check_artifacts.sh macho "$lib" artifacts-symbols.txt
+            otool -l "$lib" | grep -A4 LC_BUILD_VERSION | grep -qE "platform (${{ matrix.platform }}|${{ matrix.platform_id }})$"
+            otool -l "$lib" | grep -A4 LC_BUILD_VERSION | grep -qE "minos ${{ matrix.deployment_target }}$"
+          done
+          if [[ "${{ matrix.gpu }}" == true ]]; then
+            otool -l "$accel_lib" | grep -A2 LC_RPATH | grep -qE 'path @loader_path '
+            if [[ "${{ matrix.system }}" == iOS ]]; then
+              otool -l "$accel_lib" | grep -A2 LC_RPATH | grep -qE 'path @loader_path/\.\. '
+            else
+              otool -l "$accel_lib" | grep -A2 LC_RPATH | grep -qE 'path @loader_path/\.\./\.\./\.\. '
+            fi
+            metal="artifacts/libLiteRtMetalAccelerator-${{ matrix.target_key }}.dylib"
+            bash .github/scripts/check_artifacts.sh macho "$metal" --accelerator
+            otool -l "$metal" | grep -A4 LC_BUILD_VERSION | grep -qE "platform (${{ matrix.platform }}|${{ matrix.platform_id }})$"
+          fi
 
+      # The GPU run uses Metal, with the names the hook gives the libraries.
       - name: Smoke test
         if: matrix.system == 'Darwin'
         run: |
+          set -euo pipefail
           clang -g -O1 -I third_party/headers -o smoke_test .github/scripts/smoke_test.c
-          lib="$PWD/artifacts/libLiteRt-${{ matrix.target_key }}.dylib"
-          if ! ./smoke_test "$lib" example/add_simple.tflite; then
-            lldb --batch -o run -k bt -k quit -- ./smoke_test "$lib" example/add_simple.tflite || true
-            exit 1
+          runs=("$PWD/artifacts/libLiteRt-${{ matrix.target_key }}.dylib cpu")
+          if [[ "${{ matrix.gpu }}" == true ]]; then
+            mkdir gpu
+            cp "artifacts/libLiteRt-accelerated-${{ matrix.target_key }}.dylib" gpu/libLiteRt.dylib
+            cp "artifacts/libLiteRtMetalAccelerator-${{ matrix.target_key }}.dylib" gpu/libLiteRtMetalAccelerator.dylib
+            runs+=("$PWD/gpu/libLiteRt.dylib cpu" "$PWD/gpu/libLiteRt.dylib gpu")
           fi
+          for run in "${runs[@]}"; do
+            read -r lib accelerator <<<"$run"
+            if ! ./smoke_test "$lib" example/add_simple.tflite "$accelerator"; then
+              lldb --batch -o run -k bt -k quit -- ./smoke_test "$lib" example/add_simple.tflite "$accelerator" || true
+              exit 1
+            fi
+          done
 
       # Device builds cannot run on the runner. Each simulator build runs on a
       # runner of its own architecture.
@@ -251,8 +323,13 @@ jobs:
           ')"
           xcrun simctl boot "${UDID}" || true
           xcrun simctl bootstatus "${UDID}" -b
-          xcrun simctl spawn "${UDID}" "$PWD/smoke_test" \
-            "$PWD/artifacts/libLiteRt-${{ matrix.target_key }}.dylib" "$PWD/example/add_simple.tflite"
+          libs=("$PWD/artifacts/libLiteRt-${{ matrix.target_key }}.dylib")
+          if [[ "${{ matrix.gpu }}" == true ]]; then
+            libs+=("$PWD/artifacts/libLiteRt-accelerated-${{ matrix.target_key }}.dylib")
+          fi
+          for lib in "${libs[@]}"; do
+            xcrun simctl spawn "${UDID}" "$PWD/smoke_test" "$lib" "$PWD/example/add_simple.tflite"
+          done
           xcrun simctl shutdown "${UDID}" || true
 
       - name: Upload artifacts
@@ -267,7 +344,7 @@ jobs:
     if: needs.changes.outputs.native == 'true'
     name: Build ${{ matrix.target_key }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
@@ -275,12 +352,15 @@ jobs:
           - target_key: android-arm64
             abi: arm64-v8a
             platform: android-26
+            gpu: true
           - target_key: android-arm
             abi: armeabi-v7a
             platform: android-26
+            gpu: true
           - target_key: android-x64
             abi: x86_64
             platform: android-26
+            gpu: true
           - target_key: android-riscv64
             abi: riscv64
             platform: android-35
@@ -301,29 +381,49 @@ jobs:
       - name: Download LiteRT sources
         run: bash .github/scripts/fetch_litert.sh litert-src
 
-      - name: Build libLiteRt
+      - name: Build libLiteRt CPU and accelerated variants
         env:
           NDK: ${{ steps.setup-ndk.outputs.ndk-path }}
         run: |
           set -euxo pipefail
-          STRIP="${NDK}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" \
-          BUILD_DIR="$RUNNER_TEMP/build" \
-            bash .github/scripts/build_litert.sh litert-src artifacts \
-            "${{ matrix.target_key }}" \
-            "-DCMAKE_TOOLCHAIN_FILE=${NDK}/build/cmake/android.toolchain.cmake" \
-            "-DANDROID_ABI=${{ matrix.abi }}" \
+          STRIP="${NDK}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
+          common_args=(
+            "-DCMAKE_TOOLCHAIN_FILE=${NDK}/build/cmake/android.toolchain.cmake"
+            "-DANDROID_ABI=${{ matrix.abi }}"
             "-DANDROID_PLATFORM=${{ matrix.platform }}"
-          cp "$RUNNER_TEMP/build/exports/symbols.txt" artifacts-symbols.txt
+          )
+          VARIANT=cpu STRIP="${STRIP}" BUILD_DIR="$RUNNER_TEMP/build-cpu" \
+            bash .github/scripts/build_litert.sh litert-src artifacts \
+            "${{ matrix.target_key }}" "${common_args[@]}"
+          cp "$RUNNER_TEMP/build-cpu/exports/symbols.txt" artifacts-symbols.txt
+          rm -rf "$RUNNER_TEMP/build-cpu"
+          if [[ "${{ matrix.gpu }}" == true ]]; then
+            VARIANT=accelerated STRIP="${STRIP}" BUILD_DIR="$RUNNER_TEMP/build-accel" \
+              bash .github/scripts/build_litert.sh litert-src artifacts \
+              "${{ matrix.target_key }}" "${common_args[@]}"
+            rm -rf "$RUNNER_TEMP/build-accel"
+          fi
+
+      - name: Fetch GPU accelerator library
+        if: matrix.gpu
+        run: python3 .github/scripts/fetch_accelerators.py artifacts "${{ matrix.target_key }}"
 
       - name: Check exported symbols and alignment
         env:
           NDK: ${{ steps.setup-ndk.outputs.ndk-path }}
           PAGE_ALIGN: '16384'
         run: |
+          set -euxo pipefail
           TC="${NDK}/toolchains/llvm/prebuilt/linux-x86_64/bin"
-          NM="${TC}/llvm-nm" READELF="${TC}/llvm-readelf" \
-            bash .github/scripts/check_artifacts.sh elf \
+          export NM="${TC}/llvm-nm" READELF="${TC}/llvm-readelf"
+          bash .github/scripts/check_artifacts.sh elf \
             "artifacts/libLiteRt-${{ matrix.target_key }}.so" artifacts-symbols.txt
+          if [[ "${{ matrix.gpu }}" == true ]]; then
+            bash .github/scripts/check_artifacts.sh elf \
+              "artifacts/libLiteRt-accelerated-${{ matrix.target_key }}.so" artifacts-symbols.txt
+            bash .github/scripts/check_artifacts.sh elf \
+              "artifacts/libLiteRtClGlAccelerator-${{ matrix.target_key }}.so" --accelerator
+          fi
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
@@ -337,7 +437,7 @@ jobs:
     if: needs.changes.outputs.native == 'true'
     name: Build ${{ matrix.target_key }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 180
+    timeout-minutes: 240
     strategy:
       fail-fast: false
       matrix:
@@ -345,6 +445,7 @@ jobs:
           - target_key: windows-x64
             runner: windows-2022
             msvc_arch: x64
+            gpu: true
           - target_key: windows-arm64
             runner: windows-11-arm
             msvc_arch: arm64
@@ -368,23 +469,44 @@ jobs:
       - name: Download LiteRT sources
         run: bash .github/scripts/fetch_litert.sh C:/s
 
-      - name: Build libLiteRt
+      - name: Build libLiteRt CPU and accelerated variants
         run: |
           set -euxo pipefail
           if ! command -v ninja >/dev/null 2>&1; then
             python -m pip install --quiet ninja
           fi
-          BUILD_DIR=C:/b bash .github/scripts/build_litert.sh C:/s artifacts \
+          VARIANT=cpu BUILD_DIR=C:/b-cpu bash .github/scripts/build_litert.sh C:/s artifacts \
             "${{ matrix.target_key }}" \
             -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl
-          cp C:/b/exports/symbols.txt artifacts-symbols.txt
+          cp C:/b-cpu/exports/symbols.txt artifacts-symbols.txt
+          rm -rf C:/b-cpu
+          if [[ "${{ matrix.gpu }}" == true ]]; then
+            VARIANT=accelerated BUILD_DIR=C:/b-accel bash .github/scripts/build_litert.sh C:/s artifacts \
+              "${{ matrix.target_key }}" \
+              -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl
+            rm -rf C:/b-accel
+          fi
+
+      - name: Fetch GPU accelerator library
+        if: matrix.gpu
+        run: python .github/scripts/fetch_accelerators.py artifacts "${{ matrix.target_key }}"
 
       - name: Check exported symbols and dependencies
         run: |
           set -euxo pipefail
-          lib="artifacts/libLiteRt-${{ matrix.target_key }}.dll"
-          bash .github/scripts/check_artifacts.sh pe "$lib" artifacts-symbols.txt
-          MSYS_NO_PATHCONV=1 dumpbin /headers "$lib" | grep -i machine
+          libs=("artifacts/libLiteRt-${{ matrix.target_key }}.dll")
+          if [[ "${{ matrix.gpu }}" == true ]]; then
+            libs+=("artifacts/libLiteRt-accelerated-${{ matrix.target_key }}.dll")
+          fi
+          for lib in "${libs[@]}"; do
+            bash .github/scripts/check_artifacts.sh pe "$lib" artifacts-symbols.txt
+            MSYS_NO_PATHCONV=1 dumpbin /headers "$lib" | grep -i machine
+          done
+          if [[ "${{ matrix.gpu }}" == true ]]; then
+            gpu="artifacts/libLiteRtWebGpuAccelerator-${{ matrix.target_key }}.dll"
+            bash .github/scripts/check_artifacts.sh pe "$gpu" --accelerator
+            MSYS_NO_PATHCONV=1 dumpbin /headers "$gpu" | grep -i machine
+          fi
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
@@ -407,18 +529,22 @@ jobs:
           - target_key: linux-x64
             runner: ubuntu-24.04
             ext: so
+            gpu: true
           - target_key: linux-arm64
             runner: ubuntu-24.04-arm
             ext: so
+            gpu: true
           - target_key: macos-arm64
             runner: macos-15
             ext: dylib
+            gpu: true
           - target_key: macos-x64
             runner: macos-15-intel
             ext: dylib
           - target_key: windows-x64
             runner: windows-2022
             ext: dll
+            gpu: true
           - target_key: windows-arm64
             runner: windows-11-arm
             ext: dll
@@ -440,12 +566,20 @@ jobs:
         with:
           sdk: stable
 
-      - name: Run the examples with the built library (local mode)
+      - name: Run the examples with the CPU-only and accelerated libraries (local mode)
         run: |
           set -euo pipefail
-          lib="$PWD/prebuilt/libLiteRt-${{ matrix.target_key }}.${{ matrix.ext }}"
-          if [[ "$RUNNER_OS" == Windows ]]; then lib="$(cygpath -m "$lib")"; fi
-          cat >> pubspec.yaml <<EOF
+          cp pubspec.yaml pubspec.yaml.orig
+          prebuilt="$PWD/prebuilt"
+          if [[ "$RUNNER_OS" == Windows ]]; then prebuilt="$(cygpath -m "$prebuilt")"; fi
+
+          libs=("${prebuilt}/libLiteRt-${{ matrix.target_key }}.${{ matrix.ext }}")
+          if [[ "${{ matrix.gpu }}" == true ]]; then
+            libs+=("${prebuilt}/libLiteRt-accelerated-${{ matrix.target_key }}.${{ matrix.ext }}")
+          fi
+          for lib in "${libs[@]}"; do
+            cat pubspec.yaml.orig > pubspec.yaml
+            cat >> pubspec.yaml <<EOF
 
           hooks:
             user_defines:
@@ -453,9 +587,10 @@ jobs:
                 buildMode: local
                 localLibraryPath: ${lib}
           EOF
-          dart pub get
-          for example in litert cnn_classifier transformer_attention dynamic_multi_signature; do
-            dart run "example/${example}_example.dart"
+            dart pub get
+            for example in litert cnn_classifier transformer_attention dynamic_multi_signature; do
+              dart run "example/${example}_example.dart"
+            done
           done
 
   release:
@@ -492,6 +627,26 @@ jobs:
             libLiteRt-ios-arm64.dylib
             libLiteRt-ios-arm64-sim.dylib
             libLiteRt-ios-x64-sim.dylib
+            libLiteRt-accelerated-linux-x64.so
+            libLiteRt-accelerated-linux-arm64.so
+            libLiteRt-accelerated-macos-arm64.dylib
+            libLiteRt-accelerated-windows-x64.dll
+            libLiteRt-accelerated-android-arm64.so
+            libLiteRt-accelerated-android-arm.so
+            libLiteRt-accelerated-android-x64.so
+            libLiteRt-accelerated-ios-arm64.dylib
+            libLiteRt-accelerated-ios-arm64-sim.dylib
+            libLiteRtWebGpuAccelerator-linux-x64.so
+            libLiteRtWebGpuAccelerator-linux-arm64.so
+            libLiteRtWebGpuAccelerator-windows-x64.dll
+            libLiteRtMetalAccelerator-macos-arm64.dylib
+            libLiteRtMetalAccelerator-ios-arm64.dylib
+            libLiteRtMetalAccelerator-ios-arm64-sim.dylib
+            libLiteRtClGlAccelerator-android-arm64.so
+            libLiteRtClGlAccelerator-android-arm.so
+            libLiteRtClGlAccelerator-android-x64.so
+            LICENSE-litert-gpu.txt
+            THIRD_PARTY_NOTICE-litert-gpu.txt
           )
           actual="$(ls | LC_ALL=C sort)"
           wanted="$(printf '%s\n' "${EXPECTED[@]}" | LC_ALL=C sort)"
@@ -544,7 +699,7 @@ jobs:
           COMMIT: ${{ github.sha }}
           RELEASE_TAG: ${{ steps.tag.outputs.tag }}
         run: |
-          notes="Prebuilt LiteRT ${LITERT_VERSION} libraries (libLiteRt, CPU only) for the litert Dart package, built from https://github.com/google-ai-edge/LiteRT/commit/${LITERT_COMMIT} with ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commit/${COMMIT} by ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}. Verify downloads against SHA256SUMS.txt."
+          notes="Prebuilt LiteRT ${LITERT_VERSION} libraries for the litert Dart package: libLiteRt for the CPU for all targets, and libLiteRt-accelerated with GPU and NPU support plus the GPU accelerator of upstream LiteRT for the targets which have one. The libLiteRt libraries were built from https://github.com/google-ai-edge/LiteRT/commit/${LITERT_COMMIT} with ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commit/${COMMIT} by ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}. The GPU accelerator libraries are the binaries of the LiteRT ${LITERT_VERSION} release of Google, taken from the ai-edge-litert wheels on PyPI (WebGPU), the litert-gpu AAR on Google Maven (OpenCL and OpenGL), and the LiteRtMetalAccelerator.xcframework of the GitHub release (Metal, with the install name changed to @rpath/libLiteRtMetalAccelerator.dylib and signed ad hoc). They are licensed under the Apache License 2.0, see LICENSE-litert-gpu.txt and THIRD_PARTY_NOTICE-litert-gpu.txt. Verify downloads against SHA256SUMS.txt."
           if ! gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
             gh release create "${RELEASE_TAG}" --prerelease --target "${COMMIT}" \
               --title "${RELEASE_TAG}" --notes "${notes}"
