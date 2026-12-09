@@ -194,34 +194,63 @@ Future<void> _addFetchedAsset({
   required String releaseVersion,
   required ArtifactFetcher fetcher,
 }) async {
-  final artifactPath = target.artifactPath;
   final validatedVersion = LiteRtBuildOptions.validateReleaseVersion(
     releaseVersion,
   );
-  final expectedHash = hashes[artifactPath];
-  if (expectedHash == null) {
-    throw StateError(
-      'Missing pinned SHA-256 digest for $artifactPath '
-      'in hashes.dart (version: $validatedVersion).',
+
+  // Targets without a GPU accelerator get the CPU-only library, so one
+  // configuration works for all targets of an app.
+  final gpu =
+      options.accelerator == LiteRtLibraryVariant.gpu &&
+      target.hasGpuAccelerator;
+  // The accelerated libLiteRt has the same file name as the CPU-only one, and
+  // the accelerator has to be next to it, so they get a directory of their own.
+  final cacheKey = gpu ? '${target.targetKey}-gpu' : target.targetKey;
+
+  Future<Uri> fetch(String artifactPath, String canonicalFileName) {
+    final expectedHash = hashes[artifactPath];
+    if (expectedHash == null) {
+      throw StateError(
+        'Missing pinned SHA-256 digest for $artifactPath '
+        'in hashes.dart (version: $validatedVersion).',
+      );
+    }
+    return fetcher.fetchVerified(
+      outputDirectoryShared: input.outputDirectoryShared,
+      version: validatedVersion,
+      targetKey: cacheKey,
+      artifactPath: artifactPath,
+      canonicalFileName: canonicalFileName,
+      downloadUri: options.artifactUri(validatedVersion, artifactPath),
+      expectedSha256: expectedHash,
     );
   }
 
-  final cachedFile = await fetcher.fetchVerified(
-    outputDirectoryShared: input.outputDirectoryShared,
-    version: validatedVersion,
-    targetKey: target.targetKey,
-    artifactPath: artifactPath,
-    canonicalFileName: target.canonicalName,
-    downloadUri: options.artifactUri(validatedVersion, artifactPath),
-    expectedSha256: expectedHash,
+  final libLiteRt = await fetch(
+    gpu ? target.acceleratedArtifactPath! : target.artifactPath,
+    target.canonicalName,
   );
-
   output.assets.code.add(
     CodeAsset(
       package: input.packageName,
       name: litertAssetName,
       linkMode: DynamicLoadingBundled(),
-      file: cachedFile,
+      file: libLiteRt,
     ),
   );
+
+  if (gpu) {
+    final accelerator = await fetch(
+      target.gpuAcceleratorArtifactPath!,
+      target.gpuAcceleratorName!,
+    );
+    output.assets.code.add(
+      CodeAsset(
+        package: input.packageName,
+        name: gpuAcceleratorAssetName,
+        linkMode: DynamicLoadingBundled(),
+        file: accelerator,
+      ),
+    );
+  }
 }

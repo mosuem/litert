@@ -1,5 +1,9 @@
 ## 0.1.5-wip
 
+- Add the `accelerator: gpu` user-define, which bundles a `libLiteRt` with GPU
+  support and the GPU accelerator of upstream LiteRT, for running models with
+  `Accelerator.gpu`: WebGPU on Linux and Windows `x64`, Metal on macOS `arm64`
+  and iOS, and OpenCL or OpenGL on Android. The default stays CPU only.
 - Use the prebuilt libraries of `binaries-2.4.1-20261209-689dac1adfdb`.
 
 ## 0.1.4

@@ -11,6 +11,24 @@
 const String version = 'binaries-2.4.1-20261209-689dac1adfdb';
 
 const Map<String, String> fileHashes = <String, String>{
+  'libLiteRt-accelerated-android-arm.so':
+      '540072a1d5337eb0e41b2b7c7fcbeb578c26d7bb61198a0bfa597ca797432882',
+  'libLiteRt-accelerated-android-arm64.so':
+      '2b9fc036fcad3086cfa18a29612a0d479faba74a63731fb01b2a6b75ca42c98b',
+  'libLiteRt-accelerated-android-x64.so':
+      '556167dfc32c84a30cb3dbf130dc8fff36b9bb4335382a0e438d8e83e73d3459',
+  'libLiteRt-accelerated-ios-arm64-sim.dylib':
+      'b6fc8f7e8c9d1eb169327b5ee49a4d17439ddd89cf6cbcb2ad3ba7c01b4d917d',
+  'libLiteRt-accelerated-ios-arm64.dylib':
+      '0e821032f81bb8406e23fc8b78dce2e9602e07bd21699d213217de0f838f708b',
+  'libLiteRt-accelerated-linux-arm64.so':
+      'd9db5139425212b86c72109e4fcd546b7916e1c73019c8aed49002ca58252959',
+  'libLiteRt-accelerated-linux-x64.so':
+      '86d038fb43b54a1ea3aee391cd8b3cbb2f3856764b945e337cfc45ce353c81d1',
+  'libLiteRt-accelerated-macos-arm64.dylib':
+      '7ab095241b9296dd690758df60d7af2ebfd3ec1902ae6aa1a78b5f368f90baab',
+  'libLiteRt-accelerated-windows-x64.dll':
+      'a8f4822264ca41364936d35bc4dae967685233204b38386e762806aacd8d82f0',
   'libLiteRt-android-arm.so':
       'e32d7cc21258dd69ea75a9bee6b5bd8e819167eda801985394210b80884aa328',
   'libLiteRt-android-arm64.so':
@@ -37,4 +55,22 @@ const Map<String, String> fileHashes = <String, String>{
       '39cdedc55be6c3f25047699fbfd0ca6ed955d4b98e910be90cf4f9584a26c025',
   'libLiteRt-windows-x64.dll':
       '7526b0d9339ac258ebbd18b96a2d30056cbed509a25de3170dc36bac9fc74879',
+  'libLiteRtClGlAccelerator-android-arm.so':
+      'cd650406c90578b84eda30aace9e52574e97d637975b6b93a75af5b6500d2670',
+  'libLiteRtClGlAccelerator-android-arm64.so':
+      '89e582f47e3d36c5bf5a644c063897d877c0ac2cafab45b1092ff1c8041aa859',
+  'libLiteRtClGlAccelerator-android-x64.so':
+      'f04c1f1c9d5ce2131f3102d6c9366ba15b638854c2abb7d2b310606636734722',
+  'libLiteRtMetalAccelerator-ios-arm64-sim.dylib':
+      'f96d2403412137b605683ba24e2ce34b377145fa877cec701aa48c41e05a78ef',
+  'libLiteRtMetalAccelerator-ios-arm64.dylib':
+      'fd4c95f61d0731b8cc4c43bb8ee4b6160de5ec5bf6f78727ec724535b8a8dd67',
+  'libLiteRtMetalAccelerator-macos-arm64.dylib':
+      'ffd97cf1cd8c05cd95587d77cbad6ad9eeaaba69fcc339be9f461ebcfc6c1478',
+  'libLiteRtWebGpuAccelerator-linux-arm64.so':
+      '43e1837068ac28a4b786c21f2b70c6e6676e8a044e24f195162c22317eb4d39a',
+  'libLiteRtWebGpuAccelerator-linux-x64.so':
+      'c4343e7fa26a382432a48add27339f7a4b5d30502b3cca65a474bf6bcfc22d1e',
+  'libLiteRtWebGpuAccelerator-windows-x64.dll':
+      '0533c725fa90919139b4ac67293eab62fad202645308d591a5624656da97730a',
 };

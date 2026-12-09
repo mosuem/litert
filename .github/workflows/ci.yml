@@ -62,6 +62,68 @@ jobs:
           dart run example/transformer_attention_example.dart
           dart run example/dynamic_multi_signature_example.dart
 
+  # Runs the tests with the libraries of `accelerator: gpu`, on the GPU and on
+  # the CPU. The runners have no GPU, so Linux uses Mesa's lavapipe, a
+  # software Vulkan driver, for WebGPU.
+  gpu:
+    name: Test the GPU libraries (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            gpu: true
+          - os: macos-latest
+            gpu: true
+          # Dawn's D3D12 backend fails to load the DirectX shader compiler
+          # (dxcompiler.dll) on the runner, so Windows only runs on the CPU.
+          - os: windows-latest
+            gpu: false
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Dart SDK
+        uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+
+      - name: Install a software Vulkan driver
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers
+          echo "VK_ICD_FILENAMES=$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -n 1)" >> "$GITHUB_ENV"
+
+      - name: Use the GPU libraries
+        run: |
+          cat >> pubspec.yaml <<'EOF'
+
+          hooks:
+            user_defines:
+              litert:
+                accelerator: gpu
+          EOF
+          dart pub get
+
+      - name: Run the tests on the GPU
+        if: matrix.gpu
+        env:
+          LITERT_TEST_GPU: '1'
+        run: dart test test/gpu_test.dart -r expanded
+
+      - name: Run the tests and examples on the CPU
+        run: |
+          dart test test/litert_api_test.dart test/ffi_smoke_test.dart
+          dart run example/litert_example.dart
+          dart run example/cnn_classifier_example.dart
+
   # Downloads the pinned prebuilt libraries, checks that hashes.dart matches
   # them, and that they were built from the LiteRT release which
   # artifacts-build.yml builds.

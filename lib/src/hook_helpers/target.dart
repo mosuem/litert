@@ -7,6 +7,12 @@ import 'package:meta/meta.dart';
 /// Relative code asset name for the LiteRT native bindings.
 const String litertAssetName = 'src/bindings/litert_bindings.g.dart';
 
+/// Relative code asset name for the GPU accelerator library.
+///
+/// No Dart code binds to it. `libLiteRt` loads it at runtime from its own
+/// directory, so it only has to be bundled next to `libLiteRt`.
+const String gpuAcceleratorAssetName = 'src/gpu_accelerator';
+
 /// Supported native build/distribution target for `package:litert`.
 @immutable
 final class LiteRtTarget {
@@ -32,19 +38,55 @@ final class LiteRtTarget {
   /// `buildMode: local` also looks for this path in `localPath`.
   final String? upstreamArtifactPath;
 
+  /// File name under which `libLiteRt` looks for the upstream GPU accelerator
+  /// of this target, for example `libLiteRtWebGpuAccelerator.so`, or `null`
+  /// if upstream LiteRT has no GPU accelerator for this target.
+  final String? gpuAcceleratorName;
+
   const LiteRtTarget._({
     required this.targetKey,
     required this.os,
     required this.architecture,
     required this.canonicalName,
     this.upstreamArtifactPath,
+    this.gpuAcceleratorName,
     this.iosSdk,
   });
 
+  String get _extension => canonicalName.split('.').last;
+
   /// File name of the prebuilt library of this target in the GitHub releases
   /// of `mosuem/litert` (e.g. `libLiteRt-linux-x64.so`).
-  String get artifactPath =>
-      'libLiteRt-$targetKey.${canonicalName.split('.').last}';
+  String get artifactPath => 'libLiteRt-$targetKey.$_extension';
+
+  /// Whether there are prebuilt GPU libraries for this target, see
+  /// [acceleratedArtifactPath] and [gpuAcceleratorArtifactPath].
+  bool get hasGpuAccelerator => gpuAcceleratorName != null;
+
+  /// File name of the prebuilt `libLiteRt` with GPU and NPU support of this
+  /// target in the GitHub releases (e.g. `libLiteRt-accelerated-linux-x64.so`),
+  /// or `null` if there is none.
+  String? get acceleratedArtifactPath =>
+      hasGpuAccelerator ? 'libLiteRt-accelerated-$targetKey.$_extension' : null;
+
+  /// File name of the GPU accelerator of this target in the GitHub releases
+  /// (e.g. `libLiteRtWebGpuAccelerator-linux-x64.so`), or `null` if there is
+  /// none.
+  String? get gpuAcceleratorArtifactPath {
+    final name = gpuAcceleratorName;
+    if (name == null) {
+      return null;
+    }
+    final dot = name.lastIndexOf('.');
+    return '${name.substring(0, dot)}-$targetKey${name.substring(dot)}';
+  }
+
+  /// The release file names of all prebuilt libraries of this target.
+  List<String> get artifactPaths => <String>[
+    artifactPath,
+    ?acceleratedArtifactPath,
+    ?gpuAcceleratorArtifactPath,
+  ];
 
   /// Default dynamic library name used in `system` build mode.
   String get defaultSystemLibrary => canonicalName;
@@ -56,6 +98,7 @@ final class LiteRtTarget {
     architecture: Architecture.x64,
     canonicalName: 'libLiteRt.so',
     upstreamArtifactPath: 'linux_x86_64/libLiteRt.so',
+    gpuAcceleratorName: 'libLiteRtWebGpuAccelerator.so',
   );
 
   /// Linux AArch64 target.
@@ -65,6 +108,7 @@ final class LiteRtTarget {
     architecture: Architecture.arm64,
     canonicalName: 'libLiteRt.so',
     upstreamArtifactPath: 'linux_arm64/libLiteRt.so',
+    gpuAcceleratorName: 'libLiteRtWebGpuAccelerator.so',
   );
 
   /// macOS Apple Silicon (ARM64) target.
@@ -74,6 +118,7 @@ final class LiteRtTarget {
     architecture: Architecture.arm64,
     canonicalName: 'libLiteRt.dylib',
     upstreamArtifactPath: 'macos_arm64/libLiteRt.dylib',
+    gpuAcceleratorName: 'libLiteRtMetalAccelerator.dylib',
   );
 
   /// macOS Intel (x64) target.
@@ -91,6 +136,7 @@ final class LiteRtTarget {
     architecture: Architecture.x64,
     canonicalName: 'libLiteRt.dll',
     upstreamArtifactPath: 'windows_x86_64/libLiteRt.dll',
+    gpuAcceleratorName: 'libLiteRtWebGpuAccelerator.dll',
   );
 
   /// Windows ARM64 target.
@@ -109,6 +155,7 @@ final class LiteRtTarget {
     architecture: Architecture.arm64,
     canonicalName: 'libLiteRt.so',
     upstreamArtifactPath: 'android_arm64/libLiteRt.so',
+    gpuAcceleratorName: 'libLiteRtClGlAccelerator.so',
   );
 
   /// Android 32-bit ARM (armeabi-v7a) target.
@@ -118,6 +165,7 @@ final class LiteRtTarget {
     architecture: Architecture.arm,
     canonicalName: 'libLiteRt.so',
     upstreamArtifactPath: 'android_arm32/libLiteRt.so',
+    gpuAcceleratorName: 'libLiteRtClGlAccelerator.so',
   );
 
   /// Android x86_64 target.
@@ -127,6 +175,7 @@ final class LiteRtTarget {
     architecture: Architecture.x64,
     canonicalName: 'libLiteRt.so',
     upstreamArtifactPath: 'android_x86_64/libLiteRt.so',
+    gpuAcceleratorName: 'libLiteRtClGlAccelerator.so',
   );
 
   /// Android RISC-V 64 target (Android 15 and later).
@@ -145,6 +194,7 @@ final class LiteRtTarget {
     iosSdk: IOSSdk.iPhoneOS,
     canonicalName: 'libLiteRt.dylib',
     upstreamArtifactPath: 'ios_arm64/libLiteRt.dylib',
+    gpuAcceleratorName: 'libLiteRtMetalAccelerator.dylib',
   );
 
   /// iOS Simulator ARM64 target.
@@ -155,6 +205,7 @@ final class LiteRtTarget {
     iosSdk: IOSSdk.iPhoneSimulator,
     canonicalName: 'libLiteRt.dylib',
     upstreamArtifactPath: 'ios_sim_arm64/libLiteRt.dylib',
+    gpuAcceleratorName: 'libLiteRtMetalAccelerator.dylib',
   );
 
   /// iOS Simulator x64 target.
@@ -172,10 +223,11 @@ final class LiteRtTarget {
   /// All targets with prebuilt libraries, which are all supported targets.
   static const List<LiteRtTarget> prebuiltTargets = prebuiltLiteRtTargets;
 
-  /// All sorted prebuilt artifact file names.
+  /// All sorted prebuilt artifact file names, including the GPU libraries.
   static final List<String> allArtifactPaths = List<String>.unmodifiable(
-    <String>[for (final target in supportedLiteRtTargets) target.artifactPath]
-      ..sort(),
+    <String>[
+      for (final target in supportedLiteRtTargets) ...target.artifactPaths,
+    ]..sort(),
   );
 
   /// Resolves the target descriptor for [code], or returns `null` if

@@ -10,10 +10,21 @@ long as the checks pass.
 (`LITERT_VERSION` and `LITERT_COMMIT`) with CMake for 13 targets: Android
 `arm`, `arm64`, `riscv64` and `x64`, iOS `arm64` and the `arm64` and `x64`
 simulators, Linux `arm64` and `x64` (in a `manylinux_2_28` container), macOS
-`arm64` and `x64`, and Windows `arm64` and `x64`. That makes 13 libraries plus a
-`SHA256SUMS.txt`.
+`arm64` and `x64`, and Windows `arm64` and `x64`.
 
-The libraries support the CPU only. `.github/scripts/patch_litert.py` changes
+These libraries support the CPU only. The nine targets for which upstream
+LiteRT has a GPU accelerator also get `libLiteRt-accelerated-<target>`, built
+with GPU and NPU support, and a copy of that accelerator, which
+`.github/scripts/fetch_accelerators.py` takes from the LiteRT release of
+Google: WebGPU for Linux and Windows x64 from the `ai-edge-litert` wheels,
+Metal for macOS arm64 and iOS from `LiteRtMetalAccelerator.xcframework.zip`,
+and OpenCL and OpenGL for Android from the `litert-gpu` AAR. The license and
+third-party notices of the AAR are added to the release as
+`LICENSE-litert-gpu.txt` and `THIRD_PARTY_NOTICE-litert-gpu.txt`. The build
+hook bundles these with `accelerator: gpu`. That makes 31 libraries, two
+notices, and a `SHA256SUMS.txt`.
+
+`.github/scripts/patch_litert.py` changes
 the upstream link of the library from `--whole-archive` (`-all_load` on Apple)
 to `--gc-sections` (`-dead_strip`) with an export list of exactly the functions
 of the Dart bindings. With `-O2` and per-function sections, the linux-x64
@@ -25,9 +36,12 @@ kernels are all reachable through the op resolver. So there is no link hook
 for tree-shaking.
 
 On pull requests which touch the native build, it only builds and tests them:
-a C smoke test runs a model on Linux, macOS and in the iOS simulators, and the
-examples run through the build hook in `local` mode on all six desktop
-targets. On `main`, it publishes them as an immutable
+a C smoke test runs a model on Linux, macOS and in the iOS simulators, also on
+the GPU with Metal on macOS arm64 and with WebGPU on Mesa's software Vulkan
+driver on Linux, and the examples run through the build hook in `local` mode
+on all six desktop targets. The `gpu` job of `ci.yml` runs `test/gpu_test.dart`
+with the pinned libraries of `accelerator: gpu` on Linux and macOS, and the
+other tests on the CPU on Windows, where WebGPU does not work on the runners. On `main`, it publishes them as an immutable
 `binaries-<LiteRT version>-<date>-<commit>` release and opens a pull request
 which pins their tag and hashes in `lib/src/hook_helpers/hashes.dart`.
 
