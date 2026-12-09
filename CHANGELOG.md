@@ -1,3 +1,9 @@
+## 0.1.6-wip
+
+- Document how to stage `dxcompiler.dll` and `dxil.dll` for WebGPU on Windows,
+  and expand GPU CI coverage across Windows, iOS simulator, Apple frameworks,
+  and Android emulator.
+
 ## 0.1.5
 
 - Add the `accelerator: gpu` user-define, which bundles a `libLiteRt` with GPU
