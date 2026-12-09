@@ -7,6 +7,7 @@
 - Document how to stage `dxcompiler.dll` and `dxil.dll` for WebGPU on Windows,
   and expand GPU CI coverage across Windows, iOS simulator, Apple frameworks,
   and Android emulator.
+- Use the prebuilt libraries of `binaries-2.4.1-20261209-93a0476eeeba`.
 
 ## 0.1.5
 

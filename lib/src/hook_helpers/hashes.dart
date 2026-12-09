@@ -8,53 +8,53 @@
 //    dart run tool/regenerate_hashes.dart --version <tag>
 //
 
-const String version = 'binaries-2.4.1-20261209-689dac1adfdb';
+const String version = 'binaries-2.4.1-20261209-93a0476eeeba';
 
 const Map<String, String> fileHashes = <String, String>{
   'libLiteRt-accelerated-android-arm.so':
-      '540072a1d5337eb0e41b2b7c7fcbeb578c26d7bb61198a0bfa597ca797432882',
+      '557e24f6dbe13f062b93fc5f27818bb3be205e134275ba1ba8f6e29e078c94c0',
   'libLiteRt-accelerated-android-arm64.so':
-      '2b9fc036fcad3086cfa18a29612a0d479faba74a63731fb01b2a6b75ca42c98b',
+      '7fcadc45b9b7b8f9bedb0e6160c8264d9ac4f780499e8d30203c6ce885b57fb0',
   'libLiteRt-accelerated-android-x64.so':
-      '556167dfc32c84a30cb3dbf130dc8fff36b9bb4335382a0e438d8e83e73d3459',
+      '7307d29324b0977c53536da57c1a1ed5af9420d264c7fb428ecd00e477c41651',
   'libLiteRt-accelerated-ios-arm64-sim.dylib':
-      'b6fc8f7e8c9d1eb169327b5ee49a4d17439ddd89cf6cbcb2ad3ba7c01b4d917d',
+      '88dbb17efe791f4139af90348f3a1ae5729f4c35769fcdc443cc7322b32693ff',
   'libLiteRt-accelerated-ios-arm64.dylib':
-      '0e821032f81bb8406e23fc8b78dce2e9602e07bd21699d213217de0f838f708b',
+      '37cb6bfd07c0bbdf5069cd91b1104ae5ee662c3ef8dbab0220ce2d36cedcdfa7',
   'libLiteRt-accelerated-linux-arm64.so':
-      'd9db5139425212b86c72109e4fcd546b7916e1c73019c8aed49002ca58252959',
+      '06756b91095b0ce8fb8675b84f50af1004b785c5635115a2ed80469ecf8050be',
   'libLiteRt-accelerated-linux-x64.so':
-      '86d038fb43b54a1ea3aee391cd8b3cbb2f3856764b945e337cfc45ce353c81d1',
+      '2cccaa951c8189a80566b1fbd9155f0bcfd0941f600aa8d698ecb32cc17302bf',
   'libLiteRt-accelerated-macos-arm64.dylib':
-      '7ab095241b9296dd690758df60d7af2ebfd3ec1902ae6aa1a78b5f368f90baab',
+      'f8c612e014fe766c7cc4c689f2112a502b2dc9b8672ea03e49180adb6ef745cb',
   'libLiteRt-accelerated-windows-x64.dll':
-      'a8f4822264ca41364936d35bc4dae967685233204b38386e762806aacd8d82f0',
+      'c4045ade6a2f8a5863d3807040b4fb0dbee8b557c4a78c3fc56a236641a066ed',
   'libLiteRt-android-arm.so':
-      'e32d7cc21258dd69ea75a9bee6b5bd8e819167eda801985394210b80884aa328',
+      'b81ae3c9dd4933f5ab8baa13cef6ad8c31e8130fc1a446258c837db8942b2b8d',
   'libLiteRt-android-arm64.so':
-      '0447af76ad2418ff5df79c95927dcc59b4593aa6f1c580269158950dda3817d9',
+      'd2e63a80e23914325e4e751566e3e96ecb15dccdf9df1fa0b88465b5e6f1bd10',
   'libLiteRt-android-riscv64.so':
-      '46302530cf253b57a488725a53eba6a224c833c63903dd38cc067a9d0ef2eab1',
+      'a85ca0d2c740b05a3380b5bb9029a9d39a39d91e4db8a459445ab2b8f322b249',
   'libLiteRt-android-x64.so':
-      'c44e7c1811d4d1f1c23ab6a79f1da74d2b0b44338ffa5a6d9095bb3d34541def',
+      '2270cb294a37a0538a261d88006eb72ac3b1e5fc6bec1cc68d46973fe7b3dbb4',
   'libLiteRt-ios-arm64-sim.dylib':
-      '0da33044ba69501d672a561b0804720c2f3426799b4891598fe390332e29c684',
+      'ae9fd2031b94cbf57314fc7c2203cbc446b3bc1818d1ba4e1bf1e4071b177b64',
   'libLiteRt-ios-arm64.dylib':
-      '8d72944d0242df4560c664b36aad6e908ba941e9206823f56288ac62acc8f2e5',
+      '13cfa494f59db4b1b53d04a5336ce98029691d311960f2dad4688ede73cf90ca',
   'libLiteRt-ios-x64-sim.dylib':
-      'b60019169990528ab96b76032d141026ab3e28ca66753bf2c7930442114f64d8',
+      'b9ee755545b3ed9dfbee43ef38c628ebdf3d2ca3e676bd9e6ecdddb79f3b3500',
   'libLiteRt-linux-arm64.so':
-      '3d8192882689c1a4a6be44d02592c3a02bd1392b27f77e02245248ad55a9def2',
+      '9648b904eb1ae80f2dc01edac6f46ecc9d0d533c48be76bdddc875c1ca8bc975',
   'libLiteRt-linux-x64.so':
-      '92bff2354dd4f81d25ac25d15656ed1813c4c1af12a16d7269241c77d28c8214',
+      '39cfb3d340f7ef394a0b305c4a53d14479b5d520756af9a6e4f5e660d91eca73',
   'libLiteRt-macos-arm64.dylib':
-      '92f9f5fc917cb28dde8d7cb2402517163ab78070758b334bb4cfdd85bed0f21c',
+      '1babc605b3edbfe6ddc652460566826ede430f563fe4bcd208a0babda957d6a9',
   'libLiteRt-macos-x64.dylib':
-      '66fc150204984f7f7b5d08482ea42eb89fbf8644f791f45375fae6ec93807baa',
+      '1131ab4eddc3bca66e1f442d9ca8e4b69867ea87f590e7c58110e362572328fe',
   'libLiteRt-windows-arm64.dll':
-      '39cdedc55be6c3f25047699fbfd0ca6ed955d4b98e910be90cf4f9584a26c025',
+      'a56ae1e8e334e7848e27eeefa13307320b866a94c6912915be63555b03e6ddf2',
   'libLiteRt-windows-x64.dll':
-      '7526b0d9339ac258ebbd18b96a2d30056cbed509a25de3170dc36bac9fc74879',
+      '9e5a389258fc4528afe6ea50d362aed3a59bf783a3a90028f3c65a6ab0151b23',
   'libLiteRtClGlAccelerator-android-arm.so':
       'cd650406c90578b84eda30aace9e52574e97d637975b6b93a75af5b6500d2670',
   'libLiteRtClGlAccelerator-android-arm64.so':
