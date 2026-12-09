@@ -8,33 +8,33 @@
 //    dart run tool/regenerate_hashes.dart --version <tag>
 //
 
-const String version = 'binaries-2.4.1-20261207-2613699743a3';
+const String version = 'binaries-2.4.1-20261209-689dac1adfdb';
 
 const Map<String, String> fileHashes = <String, String>{
   'libLiteRt-android-arm.so':
-      '12db7d688772305af532f581018fd1661a71d18437f22ac91fd8b717e59a2bf4',
+      'e32d7cc21258dd69ea75a9bee6b5bd8e819167eda801985394210b80884aa328',
   'libLiteRt-android-arm64.so':
-      '4a9b93c7396d59bcc5404d638dcaa6a64a647805c541af8d03ad646177b72588',
+      '0447af76ad2418ff5df79c95927dcc59b4593aa6f1c580269158950dda3817d9',
   'libLiteRt-android-riscv64.so':
-      'ab5e62df2b0ced87bed440747675c65edb66d46bca6b4d2efb5d0c50cb720a75',
+      '46302530cf253b57a488725a53eba6a224c833c63903dd38cc067a9d0ef2eab1',
   'libLiteRt-android-x64.so':
-      '778cffdb4a247a783a66d1320a512afbdf8de9da1a49653dea412267445b6396',
+      'c44e7c1811d4d1f1c23ab6a79f1da74d2b0b44338ffa5a6d9095bb3d34541def',
   'libLiteRt-ios-arm64-sim.dylib':
-      '4476a98b274eb39fff149aef528744f58dd5f57ee0f86970e1ad7e2555bb80ef',
+      '0da33044ba69501d672a561b0804720c2f3426799b4891598fe390332e29c684',
   'libLiteRt-ios-arm64.dylib':
-      'ad7ff3a9d29f0e9d13466cd4978919511837fe7e372f91b17d1714b12669dcce',
+      '8d72944d0242df4560c664b36aad6e908ba941e9206823f56288ac62acc8f2e5',
   'libLiteRt-ios-x64-sim.dylib':
-      'd5b87e94cc0f32d09c2bf5baf4591b8bf4c10fbbb6ff878b6e661af63bfaa191',
+      'b60019169990528ab96b76032d141026ab3e28ca66753bf2c7930442114f64d8',
   'libLiteRt-linux-arm64.so':
-      'eb640b2e689892ba87e3f8bea261af3b307e4ed74df93327dfd06ad5b7526ef9',
+      '3d8192882689c1a4a6be44d02592c3a02bd1392b27f77e02245248ad55a9def2',
   'libLiteRt-linux-x64.so':
-      '8eac9f7b6946b68746399721f8e723690680dd4ff17c7d4f1b4eea82c5ef477b',
+      '92bff2354dd4f81d25ac25d15656ed1813c4c1af12a16d7269241c77d28c8214',
   'libLiteRt-macos-arm64.dylib':
-      '4e429481c6bffd5a6ce0af4adc0552f1d9dd65d290c0d3238d589674ae564850',
+      '92f9f5fc917cb28dde8d7cb2402517163ab78070758b334bb4cfdd85bed0f21c',
   'libLiteRt-macos-x64.dylib':
-      '4a18b66907e7a75b786aac99999fd3c6d92afacf1a55d26c76aa8bdf1c9ae95f',
+      '66fc150204984f7f7b5d08482ea42eb89fbf8644f791f45375fae6ec93807baa',
   'libLiteRt-windows-arm64.dll':
-      '67b1202b99dbf187640da36288a5a3f9fc7e64e5e2c39d617ba28008a6f615b7',
+      '39cdedc55be6c3f25047699fbfd0ca6ed955d4b98e910be90cf4f9584a26c025',
   'libLiteRt-windows-x64.dll':
-      '3272e50aeb38332f76f1909d8b05a85f2bff6b39b8835ff4a133cf6356fd95cf',
+      '7526b0d9339ac258ebbd18b96a2d30056cbed509a25de3170dc36bac9fc74879',
 };

@@ -1,3 +1,7 @@
+## 0.1.5-wip
+
+- Use the prebuilt libraries of `binaries-2.4.1-20261209-689dac1adfdb`.
+
 ## 0.1.4
 
 - Build the prebuilt libraries from the LiteRT sources instead of downloading
