@@ -63,23 +63,15 @@ jobs:
           dart run example/dynamic_multi_signature_example.dart
 
   # Runs the tests with the libraries of `accelerator: gpu`, on the GPU and on
-  # the CPU. The runners have no GPU, so Linux uses Mesa's lavapipe, a
-  # software Vulkan driver, for WebGPU.
+  # the CPU. Linux uses Mesa's lavapipe (software Vulkan) for WebGPU, macOS uses
+  # Apple Silicon Metal, and Windows uses D3D12 WARP with the Windows SDK DXC.
   gpu:
     name: Test the GPU libraries (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-latest
-            gpu: true
-          - os: macos-latest
-            gpu: true
-          # Dawn's D3D12 backend fails to load the DirectX shader compiler
-          # (dxcompiler.dll) on the runner, so Windows only runs on the CPU.
-          - os: windows-latest
-            gpu: false
+        os: [ubuntu-latest, macos-latest, windows-latest]
     defaults:
       run:
         shell: bash
@@ -101,6 +93,19 @@ jobs:
           sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers
           echo "VK_ICD_FILENAMES=$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -n 1)" >> "$GITHUB_ENV"
 
+      # Dawn's D3D12 backend loads dxcompiler.dll via GetModuleDirectory() or
+      # GetExecutableDirectory() (not PATH). Copying the Windows SDK DXC next
+      # to dart.exe lets WebGPU compile shaders on the WARP adapter in CI.
+      - name: Stage DirectX shader compiler next to dart.exe
+        if: runner.os == 'Windows'
+        run: |
+          set -euo pipefail
+          dxc="$(ls -d "/c/Program Files (x86)/Windows Kits/10/bin/"10.*/x64 | sort -V | tail -n 1)"
+          dart_exe="$(where.exe dart.exe | head -n 1 | tr -d '\r')"
+          dart_dir="$(dirname "$(cygpath -u "$dart_exe")")"
+          cp "$dxc/dxcompiler.dll" "$dxc/dxil.dll" "$dart_dir/"
+          ls -l "$dart_dir/dxcompiler.dll" "$dart_dir/dxil.dll"
+
       - name: Use the GPU libraries
         run: |
           cat >> pubspec.yaml <<'EOF'
@@ -113,7 +118,6 @@ jobs:
           dart pub get
 
       - name: Run the tests on the GPU
-        if: matrix.gpu
         env:
           LITERT_TEST_GPU: '1'
         run: dart test test/gpu_test.dart -r expanded
@@ -123,6 +127,147 @@ jobs:
           dart test test/litert_api_test.dart test/ffi_smoke_test.dart
           dart run example/litert_example.dart
           dart run example/cnn_classifier_example.dart
+
+  # Smoke-tests the pinned Apple GPU libraries on Metal in the iOS arm64
+  # simulator (both flat dylib and Flutter .framework layouts) and in the macOS
+  # Flutter .framework bundle layout.
+  gpu-apple-layouts:
+    name: Test GPU libraries (iOS simulator & Apple frameworks)
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download pinned Apple GPU libraries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="$(sed -nE "s/^const String version = '([^']+)';$/\1/p" lib/src/hook_helpers/hashes.dart)"
+          mkdir -p artifacts
+          gh release download "$version" --dir artifacts \
+            --pattern 'libLiteRt-accelerated-macos-arm64.dylib' \
+            --pattern 'libLiteRtMetalAccelerator-macos-arm64.dylib' \
+            --pattern 'libLiteRt-accelerated-ios-arm64-sim.dylib' \
+            --pattern 'libLiteRtMetalAccelerator-ios-arm64-sim.dylib'
+
+      - name: Smoke test macOS Flutter .framework bundle layout on Metal
+        run: |
+          set -euxo pipefail
+          clang -g -O1 -I third_party/headers -o smoke_test_macos .github/scripts/smoke_test.c
+          mkdir -p macos-app/Frameworks/LiteRt.framework/Versions/A \
+                   macos-app/Frameworks/LiteRtMetalAccelerator.framework/Versions/A
+          cp artifacts/libLiteRt-accelerated-macos-arm64.dylib \
+             macos-app/Frameworks/LiteRt.framework/Versions/A/LiteRt
+          cp artifacts/libLiteRtMetalAccelerator-macos-arm64.dylib \
+             macos-app/Frameworks/LiteRtMetalAccelerator.framework/Versions/A/LiteRtMetalAccelerator
+          ln -s A macos-app/Frameworks/LiteRt.framework/Versions/Current
+          ln -s Versions/Current/LiteRt macos-app/Frameworks/LiteRt.framework/LiteRt
+          ln -s A macos-app/Frameworks/LiteRtMetalAccelerator.framework/Versions/Current
+          ln -s Versions/Current/LiteRtMetalAccelerator \
+             macos-app/Frameworks/LiteRtMetalAccelerator.framework/LiteRtMetalAccelerator
+          install_name_tool -id '@rpath/LiteRt.framework/LiteRt' \
+             macos-app/Frameworks/LiteRt.framework/Versions/A/LiteRt
+          install_name_tool -id '@rpath/LiteRtMetalAccelerator.framework/LiteRtMetalAccelerator' \
+             macos-app/Frameworks/LiteRtMetalAccelerator.framework/Versions/A/LiteRtMetalAccelerator
+          codesign --force --sign - macos-app/Frameworks/LiteRt.framework/Versions/A/LiteRt
+          codesign --force --sign - macos-app/Frameworks/LiteRtMetalAccelerator.framework/Versions/A/LiteRtMetalAccelerator
+          ./smoke_test_macos "$PWD/macos-app/Frameworks/LiteRt.framework/LiteRt" example/add_simple.tflite gpu
+
+      - name: Smoke test iOS arm64 simulator on Metal (flat and Flutter .framework layouts)
+        run: |
+          set -euxo pipefail
+          SDK="$(xcrun --sdk iphonesimulator --show-sdk-path)"
+          "$(xcrun --sdk iphonesimulator -f clang)" -target arm64-apple-ios14.0-simulator \
+            -isysroot "$SDK" -O2 -I third_party/headers -o smoke_test_ios .github/scripts/smoke_test.c
+          codesign --force --sign - smoke_test_ios
+
+          mkdir -p ios-flat
+          cp artifacts/libLiteRt-accelerated-ios-arm64-sim.dylib ios-flat/libLiteRt.dylib
+          cp artifacts/libLiteRtMetalAccelerator-ios-arm64-sim.dylib ios-flat/libLiteRtMetalAccelerator.dylib
+
+          mkdir -p ios-app/Frameworks/LiteRt.framework \
+                   ios-app/Frameworks/LiteRtMetalAccelerator.framework
+          cp artifacts/libLiteRt-accelerated-ios-arm64-sim.dylib \
+             ios-app/Frameworks/LiteRt.framework/LiteRt
+          cp artifacts/libLiteRtMetalAccelerator-ios-arm64-sim.dylib \
+             ios-app/Frameworks/LiteRtMetalAccelerator.framework/LiteRtMetalAccelerator
+          install_name_tool -id '@rpath/LiteRt.framework/LiteRt' \
+             ios-app/Frameworks/LiteRt.framework/LiteRt
+          install_name_tool -id '@rpath/LiteRtMetalAccelerator.framework/LiteRtMetalAccelerator' \
+             ios-app/Frameworks/LiteRtMetalAccelerator.framework/LiteRtMetalAccelerator
+          codesign --force --sign - ios-app/Frameworks/LiteRt.framework/LiteRt
+          codesign --force --sign - ios-app/Frameworks/LiteRtMetalAccelerator.framework/LiteRtMetalAccelerator
+
+          UDID="$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          print(next(d["udid"] for runtime, ds in sorted(devices.items(), reverse=True)
+                     if "iOS" in runtime for d in ds if "iPhone" in d["name"]))
+          ')"
+          trap 'xcrun simctl shutdown "${UDID}" || true' EXIT
+          xcrun simctl boot "${UDID}" || true
+          xcrun simctl bootstatus "${UDID}" -b
+          xcrun simctl spawn "${UDID}" "$PWD/smoke_test_ios" "$PWD/ios-flat/libLiteRt.dylib" "$PWD/example/add_simple.tflite" cpu
+          xcrun simctl spawn "${UDID}" "$PWD/smoke_test_ios" "$PWD/ios-flat/libLiteRt.dylib" "$PWD/example/add_simple.tflite" gpu
+          xcrun simctl spawn "${UDID}" "$PWD/smoke_test_ios" "$PWD/ios-app/Frameworks/LiteRt.framework/LiteRt" "$PWD/example/add_simple.tflite" gpu
+
+  # Smoke-tests the pinned Android x64 libraries on an Android emulator with
+  # ANGLE on SwiftShader Vulkan (OpenGL ES 3.1+ compute shaders).
+  gpu-android-emulator:
+    name: Test GPU libraries (Android x64 emulator)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download pinned Android x64 GPU libraries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="$(sed -nE "s/^const String version = '([^']+)';$/\1/p" lib/src/hook_helpers/hashes.dart)"
+          mkdir -p artifacts
+          gh release download "$version" --dir artifacts \
+            --pattern 'libLiteRt-accelerated-android-x64.so' \
+            --pattern 'libLiteRtClGlAccelerator-android-x64.so'
+
+      - name: Build Android x64 smoke test binary
+        run: |
+          set -euxo pipefail
+          clang="${ANDROID_NDK_LATEST_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin/x86_64-linux-android26-clang"
+          "$clang" -O2 -I third_party/headers -o smoke_test_android .github/scripts/smoke_test.c -ldl -lm
+
+      - name: Enable KVM for Android emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run smoke test in Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-snapshot-save -no-window -gpu swangle_indirect -noaudio -no-boot-anim
+          disable-animations: true
+          script: |
+            set -eux
+            adb shell mkdir -p /data/local/tmp/litert_gpu_test
+            adb push smoke_test_android /data/local/tmp/litert_gpu_test/smoke_test
+            adb push artifacts/libLiteRt-accelerated-android-x64.so /data/local/tmp/litert_gpu_test/libLiteRt.so
+            adb push artifacts/libLiteRtClGlAccelerator-android-x64.so /data/local/tmp/litert_gpu_test/libLiteRtClGlAccelerator.so
+            adb push example/add_simple.tflite /data/local/tmp/litert_gpu_test/add_simple.tflite
+            adb shell chmod +x /data/local/tmp/litert_gpu_test/smoke_test
+            adb shell 'LD_LIBRARY_PATH=/data/local/tmp/litert_gpu_test /data/local/tmp/litert_gpu_test/smoke_test /data/local/tmp/litert_gpu_test/libLiteRt.so /data/local/tmp/litert_gpu_test/add_simple.tflite cpu'
+            adb shell 'LD_LIBRARY_PATH=/data/local/tmp/litert_gpu_test /data/local/tmp/litert_gpu_test/smoke_test /data/local/tmp/litert_gpu_test/libLiteRt.so /data/local/tmp/litert_gpu_test/add_simple.tflite gpu'
 
   # Downloads the pinned prebuilt libraries, checks that hashes.dart matches
   # them, and that they were built from the LiteRT release which
