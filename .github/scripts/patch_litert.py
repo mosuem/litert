@@ -25,6 +25,26 @@ import re
 import sys
 
 
+# External accelerator plugins (such as custom Core ML / NPU delegates)
+# register themselves at runtime through LiteRT's C accelerator-registration
+# API and re-register the built-in XNNPACK CPU accelerator definition for
+# ordering. Export these alongside the Dart-bound C API functions.
+EXTRA_FUNCTION_EXPORTS = (
+    'LiteRtCreateAccelerator',
+    'LiteRtDestroyAccelerator',
+    'LiteRtRegisterAccelerator',
+    'LiteRtSetAcceleratorGetHardwareSupport',
+    'LiteRtSetAcceleratorGetName',
+    'LiteRtSetAcceleratorGetVersion',
+    'LiteRtSetDelegateFunction',
+    'LiteRtSetIsAcceleratorDelegateResponsibleForJitCompilation',
+    'LiteRtWrapDelegate',
+)
+EXTRA_DATA_EXPORTS = (
+    'LiteRtStaticLinkedAcceleratorXnnpackDef',
+)
+
+
 def bound_functions(bindings: pathlib.Path) -> list[str]:
     source = bindings.read_text()
     names = re.findall(r'^external\s[^;{]*?\b(LiteRt\w+)\(', source, re.M)
@@ -42,7 +62,12 @@ def replace_once(text: str, old: str, new: str, path: pathlib.Path) -> str:
 def main() -> None:
     source, bindings, out = (pathlib.Path(arg).resolve() for arg in sys.argv[1:4])
     out.mkdir(parents=True, exist_ok=True)
-    symbols = bound_functions(bindings)
+    data_exports = set(EXTRA_DATA_EXPORTS)
+    symbols = sorted(
+        set(bound_functions(bindings))
+        | set(EXTRA_FUNCTION_EXPORTS)
+        | data_exports
+    )
 
     (out / 'symbols.txt').write_text(''.join(f'{s}\n' for s in symbols))
     (out / 'exports.lds').write_text(
@@ -52,7 +77,11 @@ def main() -> None:
     )
     (out / 'exports.txt').write_text(''.join(f'_{s}\n' for s in symbols))
     (out / 'exports.def').write_text(
-        'EXPORTS\n' + ''.join(f'    {s}\n' for s in symbols)
+        'EXPORTS\n'
+        + ''.join(
+            f'    {s} DATA\n' if s in data_exports else f'    {s}\n'
+            for s in symbols
+        )
     )
 
     cmake = source / 'litert' / 'c' / 'CMakeLists.txt'
@@ -136,23 +165,44 @@ def main() -> None:
         '    target_link_libraries(litert_runtime_c_api_shared_lib PRIVATE "-framework Metal" "-framework Foundation")',
         cmake,
     )
+    # ahwb_wrapper.cc loads libnativewindow.so via dlopen at runtime; linking
+    # -lnativewindow breaks Android API 24 builds where the NDK stub does not
+    # exist yet (it was added in API 26).
+    text = replace_once(
+        text,
+        'target_link_libraries(litert_runtime_c_api_static INTERFACE ${LOG_LIB} log nativewindow ${ANDROID_EGL_LIB} ${ANDROID_GLESV3_LIB} ${ANDROID_GLESV2_LIB})',
+        'target_link_libraries(litert_runtime_c_api_static INTERFACE ${LOG_LIB} log ${ANDROID_EGL_LIB} ${ANDROID_GLESV3_LIB} ${ANDROID_GLESV2_LIB})',
+        cmake,
+    )
+    text = replace_once(
+        text,
+        'target_link_libraries(litert_runtime_c_api_shared_lib PRIVATE ${LOG_LIB} log nativewindow ${ANDROID_EGL_LIB} ${ANDROID_GLESV3_LIB} ${ANDROID_GLESV2_LIB})',
+        'target_link_libraries(litert_runtime_c_api_shared_lib PRIVATE ${LOG_LIB} log ${ANDROID_EGL_LIB} ${ANDROID_GLESV3_LIB} ${ANDROID_GLESV2_LIB})',
+        cmake,
+    )
     cmake.write_text(text)
     print(f'Patched {cmake} to export {len(symbols)} functions.')
 
     # The runtime links the OpenGL framework on all Apple platforms, but iOS
-    # has none, and the CPU-only build does not use OpenGL.
+    # has none, and the CPU-only build does not use OpenGL. Likewise, Android
+    # loads libnativewindow.so via dlopen so linking it directly blocks API 24.
     runtime = source / 'litert' / 'runtime' / 'CMakeLists.txt'
     original = runtime.with_name('CMakeLists.txt.orig')
     if not original.exists():
         original.write_text(runtime.read_text())
-    runtime.write_text(
-        replace_once(
-            original.read_text(),
-            '"-framework Metal" "-framework Foundation" "-framework OpenGL")',
-            '"-framework Metal" "-framework Foundation")',
-            runtime,
-        )
+    runtime_text = replace_once(
+        original.read_text(),
+        '"-framework Metal" "-framework Foundation" "-framework OpenGL")',
+        '"-framework Metal" "-framework Foundation")',
+        runtime,
     )
+    runtime_text = replace_once(
+        runtime_text,
+        'target_link_libraries(litert_runtime PUBLIC ${LOG_LIB} nativewindow ${ANDROID_EGL_LIB} ${ANDROID_GLESV3_LIB})',
+        'target_link_libraries(litert_runtime PUBLIC ${LOG_LIB} ${ANDROID_EGL_LIB} ${ANDROID_GLESV3_LIB})',
+        runtime,
+    )
+    runtime.write_text(runtime_text)
 
     # Make GPU accelerator discovery work out of the box across Dart and
     # Flutter native-asset layouts without requiring callers to pass
