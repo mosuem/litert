@@ -1,5 +1,6 @@
-# Daily (and on manual runs), updates the LiteRT release that
-# artifacts-build.yml builds to the latest one and opens a pull request.
+# Every six hours, after each push to main and on manual runs, updates the
+# LiteRT release that artifacts-build.yml builds to the latest one and opens a
+# pull request.
 #
 # .github/scripts/bump_litert.sh sets LITERT_VERSION and LITERT_COMMIT in
 # artifacts-build.yml, and the changelog gets an entry under a `-wip` version.
@@ -18,8 +19,11 @@ permissions:
 
 on:
   schedule:
-    # Not at minute 0, as GitHub drops scheduled runs at busy times.
-    - cron: '23 5 * * *' # Daily at 05:23 UTC
+    # GitHub drops scheduled runs often, so check several times a day and
+    # after each push to main as well.
+    - cron: '23 */6 * * *'
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       version:
