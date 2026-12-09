@@ -232,7 +232,7 @@ void main() {
       expect(LiteRtTarget.allTargets, equals(supportedLiteRtTargets));
       expect(prebuiltLiteRtTargets, equals(supportedLiteRtTargets));
       expect(LiteRtTarget.prebuiltTargets, equals(supportedLiteRtTargets));
-      expect(allArtifactPaths, hasLength(13));
+      expect(allArtifactPaths, hasLength(31));
       expect(LiteRtTarget.allArtifactPaths, equals(allArtifactPaths));
 
       final sortedCopy = List<String>.of(allArtifactPaths)..sort();
@@ -241,6 +241,15 @@ void main() {
       expect(
         allArtifactPaths,
         equals(<String>[
+          'libLiteRt-accelerated-android-arm.so',
+          'libLiteRt-accelerated-android-arm64.so',
+          'libLiteRt-accelerated-android-x64.so',
+          'libLiteRt-accelerated-ios-arm64-sim.dylib',
+          'libLiteRt-accelerated-ios-arm64.dylib',
+          'libLiteRt-accelerated-linux-arm64.so',
+          'libLiteRt-accelerated-linux-x64.so',
+          'libLiteRt-accelerated-macos-arm64.dylib',
+          'libLiteRt-accelerated-windows-x64.dll',
           'libLiteRt-android-arm.so',
           'libLiteRt-android-arm64.so',
           'libLiteRt-android-riscv64.so',
@@ -254,8 +263,48 @@ void main() {
           'libLiteRt-macos-x64.dylib',
           'libLiteRt-windows-arm64.dll',
           'libLiteRt-windows-x64.dll',
+          'libLiteRtClGlAccelerator-android-arm.so',
+          'libLiteRtClGlAccelerator-android-arm64.so',
+          'libLiteRtClGlAccelerator-android-x64.so',
+          'libLiteRtMetalAccelerator-ios-arm64-sim.dylib',
+          'libLiteRtMetalAccelerator-ios-arm64.dylib',
+          'libLiteRtMetalAccelerator-macos-arm64.dylib',
+          'libLiteRtWebGpuAccelerator-linux-arm64.so',
+          'libLiteRtWebGpuAccelerator-linux-x64.so',
+          'libLiteRtWebGpuAccelerator-windows-x64.dll',
         ]),
       );
+
+      // macOS x64, Windows arm64, Android riscv64, and the x64 iOS simulator
+      // have no upstream GPU accelerator.
+      expect(
+        <String>[
+          for (final target in supportedLiteRtTargets)
+            if (!target.hasGpuAccelerator) target.targetKey,
+        ],
+        unorderedEquals(<String>[
+          'macos-x64',
+          'windows-arm64',
+          'android-riscv64',
+          'ios-x64-sim',
+        ]),
+      );
+      for (final target in supportedLiteRtTargets) {
+        expect(
+          target.artifactPaths,
+          target.hasGpuAccelerator
+              ? hasLength(3)
+              : equals(<String>[target.artifactPath]),
+        );
+        expect(
+          target.acceleratedArtifactPath == null,
+          !target.hasGpuAccelerator,
+        );
+        expect(
+          target.gpuAcceleratorArtifactPath == null,
+          !target.hasGpuAccelerator,
+        );
+      }
 
       for (final target in supportedLiteRtTargets) {
         final expectedCanonical = switch (target.os) {
@@ -315,7 +364,7 @@ void main() {
   });
 
   group('Manifest and LiteRtBuildOptions validation', () {
-    test('hashes.dart pins all 13 targets with valid SHA-256s', () {
+    test('hashes.dart pins all 31 libraries with valid SHA-256s', () {
       expect(
         manifest.version,
         matches(RegExp(r'^binaries-\d+\.\d+\.\d+-\d{8}-[0-9a-f]{12}$')),
@@ -324,14 +373,15 @@ void main() {
         LiteRtBuildOptions.validateReleaseVersion(manifest.version),
         equals(manifest.version),
       );
-      expect(manifest.fileHashes, hasLength(13));
+      expect(manifest.fileHashes, hasLength(31));
       expect(
         manifest.fileHashes.keys.toList(),
         equals(LiteRtTarget.allArtifactPaths),
       );
 
       final prebuiltPaths = <String>[
-        for (final target in LiteRtTarget.prebuiltTargets) target.artifactPath,
+        for (final target in LiteRtTarget.prebuiltTargets)
+          ...target.artifactPaths,
       ]..sort();
       expect(manifest.fileHashes.keys.toList(), equals(prebuiltPaths));
 
@@ -984,6 +1034,8 @@ void main() {
           <String, Object?>{'buildMode': 'local', 'localPath': '   '},
           <String, Object?>{'buildMode': 'local', 'localLibraryPath': true},
           <String, Object?>{'buildMode': 'local', 'localLibraryPath': ''},
+          <String, Object?>{'accelerator': 'npu'},
+          <String, Object?>{'accelerator': true},
         ]) {
           await expectLater(
             () => testCodeBuildHook(
@@ -1062,10 +1114,11 @@ void main() {
       requestedPaths = <String>[];
 
       for (final target in prebuiltLiteRtTargets) {
-        final artifactPath = target.artifactPath;
-        final bytes = syntheticBinaryPayload(target, 'litert');
-        payloads[artifactPath] = bytes;
-        testHashes[artifactPath] = sha256.convert(bytes).toString();
+        for (final artifactPath in target.artifactPaths) {
+          final bytes = syntheticBinaryPayload(target, artifactPath);
+          payloads[artifactPath] = bytes;
+          testHashes[artifactPath] = sha256.convert(bytes).toString();
+        }
       }
 
       server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -1150,6 +1203,112 @@ void main() {
         );
       });
     }
+
+    for (final target in prebuiltLiteRtTargets) {
+      test('accelerator: gpu fetches the GPU libraries for '
+          '${target.targetKey}', () async {
+        requestedPaths.clear();
+        await testCodeBuildHook(
+          mainMethod: (args) => build_hook.runLiteRtBuildHook(
+            args,
+            fileHashesOverride: testHashes,
+            versionOverride: testVersion,
+          ),
+          targetOS: target.os,
+          targetArchitecture: target.architecture,
+          targetIOSSdk: target.iosSdk ?? IOSSdk.iPhoneOS,
+          userDefines: _userDefines(<String, Object?>{
+            'accelerator': 'gpu',
+            'releaseBaseUrl': 'http://127.0.0.1:${server.port}',
+          }),
+          check: (input, output) {
+            if (!target.hasGpuAccelerator) {
+              // Falls back to the CPU-only library.
+              expect(
+                requestedPaths,
+                equals(<String>['/$testVersion/${target.artifactPath}']),
+              );
+              expect(output.assets.code, hasLength(1));
+              expect(
+                File.fromUri(output.assets.code.single.file!).readAsBytesSync(),
+                equals(payloads[target.artifactPath]),
+              );
+              return;
+            }
+
+            expect(
+              requestedPaths,
+              equals(<String>[
+                '/$testVersion/${target.acceleratedArtifactPath}',
+                '/$testVersion/${target.gpuAcceleratorArtifactPath}',
+              ]),
+            );
+            expect(output.assets.code, hasLength(2));
+            final [litert, accelerator] = output.assets.code;
+            expect(litert.id, equals('package:litert/$litertAssetName'));
+            expect(
+              accelerator.id,
+              equals('package:litert/$gpuAcceleratorAssetName'),
+            );
+            for (final asset in output.assets.code) {
+              expect(asset.linkMode, equals(DynamicLoadingBundled()));
+            }
+            expect(
+              p.basename(litert.file!.toFilePath()),
+              equals(target.canonicalName),
+            );
+            expect(
+              p.basename(accelerator.file!.toFilePath()),
+              equals(target.gpuAcceleratorName),
+            );
+            // libLiteRt looks for the accelerator in its own directory, and
+            // the CPU-only libLiteRt has a directory of its own.
+            expect(
+              p.dirname(litert.file!.toFilePath()),
+              equals(p.dirname(accelerator.file!.toFilePath())),
+            );
+            expect(
+              litert.file!.toFilePath(),
+              contains(
+                p.join('litert-$testVersion', '${target.targetKey}-gpu'),
+              ),
+            );
+            expect(
+              File.fromUri(litert.file!).readAsBytesSync(),
+              equals(payloads[target.acceleratedArtifactPath]),
+            );
+            expect(
+              File.fromUri(accelerator.file!).readAsBytesSync(),
+              equals(payloads[target.gpuAcceleratorArtifactPath]),
+            );
+          },
+        );
+      });
+    }
+
+    test('accelerator: cpu fetches the CPU-only library', () async {
+      requestedPaths.clear();
+      await testCodeBuildHook(
+        mainMethod: (args) => build_hook.runLiteRtBuildHook(
+          args,
+          fileHashesOverride: testHashes,
+          versionOverride: testVersion,
+        ),
+        targetOS: OS.linux,
+        targetArchitecture: Architecture.x64,
+        userDefines: _userDefines(<String, Object?>{
+          'accelerator': 'cpu',
+          'releaseBaseUrl': 'http://127.0.0.1:${server.port}',
+        }),
+        check: (input, output) {
+          expect(
+            requestedPaths,
+            equals(<String>['/$testVersion/libLiteRt-linux-x64.so']),
+          );
+          expect(output.assets.code, hasLength(1));
+        },
+      );
+    });
 
     test('follows HTTP 302 redirects and verifies SHA-256', () async {
       requestedPaths.clear();
@@ -1683,15 +1842,16 @@ void main() {
         final payloadByPath = <String, Uint8List>{};
 
         for (final target in prebuiltLiteRtTargets) {
-          final artifactPath = target.artifactPath;
-          final bytes = syntheticBinaryPayload(target, 'regen-litert');
-          payloadByPath[artifactPath] = bytes;
-          expectedHashes[artifactPath] = sha256.convert(bytes).toString();
-          final file = File(
-            p.joinAll(<String>[artifactDir.path, ...artifactPath.split('/')]),
-          );
-          await file.parent.create(recursive: true);
-          await file.writeAsBytes(bytes);
+          for (final artifactPath in target.artifactPaths) {
+            final bytes = syntheticBinaryPayload(target, 'regen-$artifactPath');
+            payloadByPath[artifactPath] = bytes;
+            expectedHashes[artifactPath] = sha256.convert(bytes).toString();
+            final file = File(
+              p.joinAll(<String>[artifactDir.path, ...artifactPath.split('/')]),
+            );
+            await file.parent.create(recursive: true);
+            await file.writeAsBytes(bytes);
+          }
         }
 
         // 1. Test --dir mode.

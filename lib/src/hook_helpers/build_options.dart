@@ -24,6 +24,17 @@ enum LiteRtBuildMode {
   local,
 }
 
+/// The prebuilt libraries which `buildMode: fetch` bundles, selected with the
+/// `accelerator` user-define.
+enum LiteRtLibraryVariant {
+  /// The CPU-only `libLiteRt`, the default.
+  cpu,
+
+  /// The `libLiteRt` with GPU and NPU support plus the upstream GPU
+  /// accelerator, on targets which have one, and [cpu] on the others.
+  gpu,
+}
+
 /// Parsed user-defines controlling `package:litert` `hook/build.dart`.
 @immutable
 final class LiteRtBuildOptions {
@@ -42,10 +53,14 @@ final class LiteRtBuildOptions {
   /// Base URL from which prebuilt release artifacts are fetched.
   final Uri releaseBaseUrl;
 
+  /// The prebuilt libraries which [LiteRtBuildMode.fetch] bundles.
+  final LiteRtLibraryVariant accelerator;
+
   /// Creates validated build options.
   const LiteRtBuildOptions({
     required this.buildMode,
     required this.releaseBaseUrl,
+    this.accelerator = LiteRtLibraryVariant.cpu,
     this.library,
     this.localPath,
     this.localLibraryPath,
@@ -60,6 +75,7 @@ final class LiteRtBuildOptions {
   /// Never reads expected SHA-256 hash overrides from user-defines.
   factory LiteRtBuildOptions.fromDefines(HookInputUserDefines defines) {
     final buildMode = _parseBuildMode(defines['buildMode']);
+    final accelerator = _parseAccelerator(defines['accelerator']);
     final library = _readOptionalString(defines, 'library');
     final rawBaseUrl = _readOptionalString(defines, 'releaseBaseUrl');
     final releaseBaseUrl = parseReleaseBaseUrl(
@@ -85,6 +101,7 @@ final class LiteRtBuildOptions {
 
     return LiteRtBuildOptions(
       buildMode: buildMode,
+      accelerator: accelerator,
       library: library,
       localPath: localPath,
       localLibraryPath: localLibraryPath,
@@ -167,6 +184,30 @@ final class LiteRtBuildOptions {
     };
   }
 
+  static LiteRtLibraryVariant _parseAccelerator(Object? raw) {
+    if (raw == null) {
+      return LiteRtLibraryVariant.cpu;
+    }
+    if (raw is! String) {
+      throw FormatException(
+        _formatUsageError(
+          'Invalid user-define "accelerator": expected String, '
+          'got ${raw.runtimeType}.',
+        ),
+      );
+    }
+    return switch (raw.trim()) {
+      'cpu' => LiteRtLibraryVariant.cpu,
+      'gpu' => LiteRtLibraryVariant.gpu,
+      _ => throw FormatException(
+        _formatUsageError(
+          'Unsupported accelerator "$raw". Expected one of: '
+          '${LiteRtLibraryVariant.values.map((m) => m.name).join(', ')}.',
+        ),
+      ),
+    };
+  }
+
   static String? _readOptionalString(HookInputUserDefines defines, String key) {
     final raw = defines[key];
     if (raw == null) {
@@ -234,6 +275,8 @@ hooks:
   user_defines:
     litert:
       buildMode: fetch
+      # Optional, bundles the libraries with GPU support where available:
+      # accelerator: gpu
 ```
 
 * system: Use a system-installed LiteRT dynamic library.
@@ -262,6 +305,7 @@ hooks:
   String toString() =>
       'LiteRtBuildOptions('
       'buildMode: ${buildMode.name}, '
+      'accelerator: ${accelerator.name}, '
       'library: $library, '
       'localPath: $localPath, '
       'localLibraryPath: $localLibraryPath, '
