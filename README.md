@@ -207,9 +207,9 @@ License 2.0. Their license and third-party notices are in the
 when you distribute your app.
 
 WebGPU on Windows uses Direct3D 12 and needs the DirectX shader compiler,
-`dxcompiler.dll` and `dxil.dll`, which are not bundled. Running on the GPU on
-Windows is not tested, as Dawn could not load the shader compiler on the
-GitHub runners.
+`dxcompiler.dll` and `dxil.dll`, which are not bundled. Place both DLLs next to
+your executable or next to `libLiteRtWebGpuAccelerator.dll` so Dawn can load
+them.
 
 `accelerator: gpu` applies to the default `fetch` build mode only.
 
