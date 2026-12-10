@@ -7,6 +7,10 @@
 - Document how to stage `dxcompiler.dll` and `dxil.dll` for WebGPU on Windows,
   and expand GPU CI coverage across Windows, iOS simulator, Apple frameworks,
   and Android emulator.
+- Build the prebuilt Linux `x64` libraries with clang instead of GCC. GCC
+  compiled a convolution kernel of XNNPACK so that models such as yolov8n took
+  about 2x as long on CPUs without AVX-512 as with the official LiteRT
+  libraries.
 - Use the prebuilt libraries of `binaries-2.4.1-20261209-93a0476eeeba`.
 
 ## 0.1.5

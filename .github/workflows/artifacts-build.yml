@@ -93,6 +93,9 @@ jobs:
             runner: ubuntu-24.04
             image: quay.io/pypa/manylinux_2_28_x86_64
             gpu: true
+            # GCC makes a convolution kernel of XNNPACK about 2x slower on
+            # x64, see .github/scripts/use_clang.sh.
+            clang: true
           - target_key: linux-arm64
             runner: ubuntu-24.04-arm
             image: quay.io/pypa/manylinux_2_28_aarch64
@@ -111,6 +114,10 @@ jobs:
           docker run --rm -v "$PWD:/work" -w /work "${{ matrix.image }}" bash -euxo pipefail -c '
             export PATH="/opt/python/cp312-cp312/bin:$PATH"
             pip install --quiet cmake==3.31.6 ninja
+            if [[ "${{ matrix.clang }}" == "true" ]]; then
+              dnf install -y --quiet clang
+              source .github/scripts/use_clang.sh
+            fi
             VARIANT=cpu BUILD_DIR=/tmp/build-cpu bash .github/scripts/build_litert.sh \
               litert-src artifacts "${{ matrix.target_key }}"
             cp /tmp/build-cpu/exports/symbols.txt artifacts-symbols.txt
