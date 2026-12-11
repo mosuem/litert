@@ -1,4 +1,4 @@
-## 0.1.6-wip
+## 0.1.6
 
 - Export LiteRT's C accelerator-registration symbols and
   `LiteRtStaticLinkedAcceleratorXnnpackDef` so external accelerator plugins can
