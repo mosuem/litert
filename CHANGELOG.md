@@ -11,7 +11,7 @@
   compiled a convolution kernel of XNNPACK so that models such as yolov8n took
   about 2x as long on CPUs without AVX-512 as with the official LiteRT
   libraries.
-- Use the prebuilt libraries of `binaries-2.4.1-20261209-93a0476eeeba`.
+- Use the prebuilt libraries of `binaries-2.4.1-20261211-aa3e8fd93a3a`.
 
 ## 0.1.5
 
