@@ -8,7 +8,7 @@
 //    dart run tool/regenerate_hashes.dart --version <tag>
 //
 
-const String version = 'binaries-2.4.1-20261209-93a0476eeeba';
+const String version = 'binaries-2.4.1-20261211-aa3e8fd93a3a';
 
 const Map<String, String> fileHashes = <String, String>{
   'libLiteRt-accelerated-android-arm.so':
@@ -24,11 +24,11 @@ const Map<String, String> fileHashes = <String, String>{
   'libLiteRt-accelerated-linux-arm64.so':
       '06756b91095b0ce8fb8675b84f50af1004b785c5635115a2ed80469ecf8050be',
   'libLiteRt-accelerated-linux-x64.so':
-      '2cccaa951c8189a80566b1fbd9155f0bcfd0941f600aa8d698ecb32cc17302bf',
+      '901196f0bf164069ae2e0328f6d15b83b91e3c9bfed04f70db5246894b1d7df2',
   'libLiteRt-accelerated-macos-arm64.dylib':
       'f8c612e014fe766c7cc4c689f2112a502b2dc9b8672ea03e49180adb6ef745cb',
   'libLiteRt-accelerated-windows-x64.dll':
-      'c4045ade6a2f8a5863d3807040b4fb0dbee8b557c4a78c3fc56a236641a066ed',
+      '3ad4f6d39e27cf00f242eb0af019584b38464592e61e0c98ce43eb7d1654e93c',
   'libLiteRt-android-arm.so':
       'b81ae3c9dd4933f5ab8baa13cef6ad8c31e8130fc1a446258c837db8942b2b8d',
   'libLiteRt-android-arm64.so':
@@ -46,15 +46,15 @@ const Map<String, String> fileHashes = <String, String>{
   'libLiteRt-linux-arm64.so':
       '9648b904eb1ae80f2dc01edac6f46ecc9d0d533c48be76bdddc875c1ca8bc975',
   'libLiteRt-linux-x64.so':
-      '39cfb3d340f7ef394a0b305c4a53d14479b5d520756af9a6e4f5e660d91eca73',
+      '263717ca654c628b0cc1bd169ef1824b9aa3b2626d005382141c8a83ebc63969',
   'libLiteRt-macos-arm64.dylib':
       '1babc605b3edbfe6ddc652460566826ede430f563fe4bcd208a0babda957d6a9',
   'libLiteRt-macos-x64.dylib':
       '1131ab4eddc3bca66e1f442d9ca8e4b69867ea87f590e7c58110e362572328fe',
   'libLiteRt-windows-arm64.dll':
-      'a56ae1e8e334e7848e27eeefa13307320b866a94c6912915be63555b03e6ddf2',
+      '2e8923067030ae9dd103a8f18ffc61b94042b49e9b805d9abf1dae84fcd81671',
   'libLiteRt-windows-x64.dll':
-      '9e5a389258fc4528afe6ea50d362aed3a59bf783a3a90028f3c65a6ab0151b23',
+      '317a45a613339d59a08fc50b331f221375b5bb9eee4b1a07d153ee1cf7b9f301',
   'libLiteRtClGlAccelerator-android-arm.so':
       'cd650406c90578b84eda30aace9e52574e97d637975b6b93a75af5b6500d2670',
   'libLiteRtClGlAccelerator-android-arm64.so':
