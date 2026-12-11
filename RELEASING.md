@@ -10,7 +10,9 @@ long as the checks pass.
 (`LITERT_VERSION` and `LITERT_COMMIT`) with CMake for 13 targets: Android
 `arm`, `arm64`, `riscv64` and `x64`, iOS `arm64` and the `arm64` and `x64`
 simulators, Linux `arm64` and `x64` (in a `manylinux_2_28` container), macOS
-`arm64` and `x64`, and Windows `arm64` and `x64`.
+`arm64` and `x64`, and Windows `arm64` and `x64`. Linux `x64` is compiled with
+clang, as GCC makes a convolution kernel of XNNPACK about 2x slower there, see
+`.github/scripts/use_clang.sh`.
 
 These libraries support the CPU only. The nine targets for which upstream
 LiteRT has a GPU accelerator also get `libLiteRt-accelerated-<target>`, built
