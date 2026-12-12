@@ -1,3 +1,7 @@
+## 0.1.7-wip
+
+- Update the prebuilt libraries to LiteRT [2.4.2](https://github.com/google-ai-edge/LiteRT/releases/tag/v2.4.2).
+
 ## 0.1.6
 
 - Export LiteRT's C accelerator-registration symbols and
