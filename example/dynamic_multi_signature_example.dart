@@ -24,7 +24,11 @@ void main() {
   String resolveModel(String fileName) =>
       modelsDir.resolve(fileName).toFilePath();
 
-  final environment = Environment.create();
+  // The models run on the CPU, so LiteRT does not have to look for the GPU
+  // and NPU accelerators.
+  final environment = Environment.create(
+    const EnvironmentOptions(acceleratorsToRegister: {Accelerator.cpu}),
+  );
   try {
     _runDynamicBatchDemo(environment, resolveModel('dynamic_mlp.tflite'));
     _runMultiSignatureDemo(

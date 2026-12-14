@@ -173,6 +173,21 @@ hooks:
       accelerator: cpu
 ```
 
+The default library looks for the GPU and NPU accelerators when an
+`Environment` registers them. `CompiledModel.fromFile` and `fromBuffer` create
+an environment which only registers the accelerators the model is compiled
+for, so models for the CPU are not affected. An `Environment` you create
+yourself registers all of them by default. On linux-x64, that took about 7 ms
+for the first environment of a process and about 1 ms for later ones, and
+LiteRT logs two warnings each time, that no GPU and no NPU accelerator could
+be loaded. Pass the accelerators you use to avoid both:
+
+```dart
+final environment = Environment.create(
+  const EnvironmentOptions(acceleratorsToRegister: {Accelerator.cpu}),
+);
+```
+
 The package has no link hook for tree-shaking. Every model needs
 `LiteRtCreateCompiledModel`, which reaches all the kernels through the op
 resolver, so linking only the functions an application uses saves about 2%.
@@ -217,10 +232,7 @@ Without `accelerator: gpu`, the default `libLiteRt` still has GPU support, but
 there is no accelerator for it to load, so compiling for `{Accelerator.gpu}`
 fails. This is so that a package which depends on `litert`, and so cannot set
 the user-defines of your app, can bundle an accelerator itself: `libLiteRt`
-looks for it in its own directory, under the name it has upstream. When it
-finds none, LiteRT logs two warnings each time an environment is created, that
-no GPU and no NPU accelerator could be loaded. `accelerator: cpu` avoids them,
-and `EnvironmentOptions.minLoggerSeverity` hides them.
+looks for it in its own directory, under the name it has upstream.
 
 With `Accelerator.cpu` in the set, LiteRT runs the operations on the CPU which
 the GPU does not support. Compiling fails if the GPU cannot be initialized, for

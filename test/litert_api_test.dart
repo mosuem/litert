@@ -303,6 +303,140 @@ void main() {
       }
     });
 
+    test('acceleratorsToRegister sets the mask of its accelerators', () {
+      int? mask({Set<Accelerator>? accelerators, bool? all}) =>
+          EnvironmentOptions(
+            acceleratorsToRegister: accelerators,
+            autoRegisterAccelerators: all,
+          ).autoRegisterAcceleratorsMask;
+
+      // Not set: the LiteRT runtime default.
+      expect(mask(), isNull);
+      // kLiteRtHwAcceleratorCpu = 1, Gpu = 2, Npu = 4.
+      expect(mask(accelerators: {}), equals(0));
+      expect(mask(accelerators: {Accelerator.cpu}), equals(1));
+      expect(mask(accelerators: {Accelerator.gpu}), equals(2));
+      expect(mask(accelerators: {Accelerator.npu}), equals(4));
+      expect(mask(accelerators: {Accelerator.cpu, Accelerator.gpu}), equals(3));
+      expect(mask(accelerators: {Accelerator.cpu, Accelerator.npu}), equals(5));
+      expect(mask(accelerators: {Accelerator.gpu, Accelerator.npu}), equals(6));
+      expect(mask(accelerators: Accelerator.values.toSet()), equals(7));
+      expect(mask(all: true), equals(7));
+      expect(mask(all: false), equals(0));
+
+      const optsA = EnvironmentOptions(
+        acceleratorsToRegister: {Accelerator.cpu, Accelerator.gpu},
+      );
+      const optsB = EnvironmentOptions(
+        acceleratorsToRegister: {Accelerator.gpu, Accelerator.cpu},
+      );
+      expect(optsA, equals(optsB));
+      expect(optsA.hashCode, equals(optsB.hashCode));
+      expect(
+        optsA,
+        isNot(
+          equals(
+            const EnvironmentOptions(acceleratorsToRegister: {Accelerator.cpu}),
+          ),
+        ),
+      );
+      expect(optsA, isNot(equals(const EnvironmentOptions())));
+    });
+
+    test('acceleratorsToRegister and autoRegisterAccelerators together throw '
+        'ArgumentError', () {
+      for (final all in [true, false]) {
+        final options = EnvironmentOptions(
+          minLoggerSeverity: LiteRtLogSeverity.silent,
+          acceleratorsToRegister: const {Accelerator.cpu},
+          autoRegisterAccelerators: all,
+        );
+        expect(() => options.autoRegisterAcceleratorsMask, throwsArgumentError);
+        expect(() => Environment.create(options), throwsArgumentError);
+      }
+    });
+
+    test('an environment which registers the CPU compiles for the CPU, and '
+        'not for the GPU', () {
+      final env = Environment.create(
+        const EnvironmentOptions(
+          minLoggerSeverity: LiteRtLogSeverity.silent,
+          acceleratorsToRegister: {Accelerator.cpu},
+        ),
+      );
+      try {
+        expect(env.hasGpuEnvironment, isFalse);
+        // With the CPU among them, the operations run on the CPU.
+        for (final accelerators in [
+          {Accelerator.cpu},
+          {Accelerator.gpu, Accelerator.cpu},
+        ]) {
+          final model = CompiledModel.fromFile(
+            _fixturePath('add_simple.tflite'),
+            environment: env,
+            options: CompiledModelOptions(accelerators: accelerators),
+          );
+          try {
+            expect(
+              model.runFloat32([
+                Float32List.fromList([1.0, 2.0, 3.0, 4.0]),
+              ]).single,
+              equals([2.0, 4.0, 6.0, 8.0]),
+              reason: '$accelerators',
+            );
+          } finally {
+            model.dispose();
+          }
+        }
+
+        // The GPU accelerator is not registered, whether it is bundled or
+        // not.
+        expect(
+          () => CompiledModel.fromFile(
+            _fixturePath('add_simple.tflite'),
+            environment: env,
+            options: CompiledModelOptions(accelerators: {Accelerator.gpu}),
+          ),
+          throwsA(
+            isA<LiteRtException>().having(
+              (e) => e.status,
+              'status',
+              LiteRtStatus.errorCompilation,
+            ),
+          ),
+        );
+      } finally {
+        env.dispose();
+      }
+    });
+
+    test('an environment which registers no accelerator still runs models', () {
+      final env = Environment.create(
+        const EnvironmentOptions(
+          minLoggerSeverity: LiteRtLogSeverity.silent,
+          acceleratorsToRegister: {},
+        ),
+      );
+      try {
+        final model = CompiledModel.fromFile(
+          _fixturePath('add_simple.tflite'),
+          environment: env,
+        );
+        try {
+          expect(
+            model.runFloat32([
+              Float32List.fromList([1.0, 2.0, 3.0, 4.0]),
+            ]).single,
+            equals([2.0, 4.0, 6.0, 8.0]),
+          );
+        } finally {
+          model.dispose();
+        }
+      } finally {
+        env.dispose();
+      }
+    });
+
     test('dispose is idempotent and use-after-dispose throws StateError', () {
       final env = _createSilentEnv();
       expect(env.isDisposed, isFalse);

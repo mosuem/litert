@@ -72,6 +72,41 @@ void main() {
         });
       }
 
+      test('runs add_simple in an environment which registers the GPU and the '
+          'CPU', () {
+        final environment = Environment.create(
+          const EnvironmentOptions(
+            acceleratorsToRegister: {Accelerator.gpu, Accelerator.cpu},
+          ),
+        );
+        try {
+          for (final accelerators in [
+            {Accelerator.gpu},
+            {Accelerator.gpu, Accelerator.cpu},
+            {Accelerator.cpu},
+          ]) {
+            final model = CompiledModel.fromFile(
+              testdataModelPath('add_simple.tflite'),
+              environment: environment,
+              options: CompiledModelOptions(accelerators: accelerators),
+            );
+            try {
+              expect(
+                model.runFloat32([
+                  Float32List.fromList([1, 2, 3, 4]),
+                ]).single,
+                equals([2, 4, 6, 8]),
+                reason: '$accelerators',
+              );
+            } finally {
+              model.dispose();
+            }
+          }
+        } finally {
+          environment.dispose();
+        }
+      });
+
       // GPU backends may compute in FP16 by default, so differential checks
       // against CPU allow FP16 rounding tolerance while still catching wrong
       // shaders, buffer layouts, or fallback mismatches.
