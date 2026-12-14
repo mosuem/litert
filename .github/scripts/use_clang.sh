@@ -9,7 +9,8 @@
 # 16 ymm registers, and GCC (15.2, at -O2 and -O3) keeps one of its
 # accumulators on the stack in the inner loop. With that kernel, yolov8n takes
 # about 2x as long on an x64 CPU without AVX-512 as with a clang build or with
-# the official LiteRT libraries.
+# the official LiteRT libraries. check_kernel_loops.py checks the libraries
+# for such loops.
 #
 # The wrappers make clang use the installation of the GCC on the PATH, and not
 # another one that it may find by itself. --gcc-install-dir needs clang 16.
