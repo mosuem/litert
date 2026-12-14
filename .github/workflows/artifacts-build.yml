@@ -144,6 +144,16 @@ jobs:
           bash .github/scripts/check_artifacts.sh elf \
             "artifacts/libLiteRtWebGpuAccelerator-${{ matrix.target_key }}.so" --accelerator
 
+      # The clang of the container is not pinned. This fails if an update
+      # brings back the slow inner loops which GCC made, see
+      # .github/scripts/use_clang.sh.
+      - name: Check the inner loops of the FMA3 kernels
+        if: matrix.clang
+        run: |
+          python3 .github/scripts/check_kernel_loops.py \
+            "artifacts/libLiteRt-${{ matrix.target_key }}.so" \
+            "artifacts/libLiteRt-accelerated-${{ matrix.target_key }}.so"
+
       # Mesa's lavapipe is a software Vulkan driver, so WebGPU (Dawn on
       # Vulkan) runs on the GPU-less runner. The libraries get the names the
       # hook gives them, as libLiteRt looks for the accelerator by name next
