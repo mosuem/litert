@@ -1,3 +1,14 @@
+## 0.1.7-wip
+
+- Pass `CompiledModelOptions.cpuOptions` to LiteRT under both identifiers which
+  it has used for the CPU options, `xnnpack` and `cpu_options`. LiteRT 2.4.0
+  and 2.4.1 read `cpu_options`, and LiteRT 2.4.2 reads `xnnpack` again, where
+  the CPU options such as `numThreads` would have been ignored without an
+  error.
+- Pass an entry of `opaqueOptions` for only one of these identifiers under
+  both, and throw an `ArgumentError` when `opaqueOptions` has one of them while
+  `cpuOptions` is set.
+
 ## 0.1.6
 
 - Export LiteRT's C accelerator-registration symbols and

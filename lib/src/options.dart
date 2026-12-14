@@ -47,9 +47,17 @@ enum CpuKernelMode {
 
   const CpuKernelMode(this.tomlValue);
 
-  /// The string literal written into the `cpu_options` TOML payload.
+  /// The string literal written into the TOML payload of the CPU options.
   final String tomlValue;
 }
+
+/// The identifiers under which LiteRT looks up the CPU options.
+///
+/// LiteRT 2.4.0 and 2.4.1 read them from `cpu_options`, the versions before
+/// and after from `xnnpack`. The payload is the same TOML text, and a runtime
+/// ignores the identifier it does not know, so the CPU options are attached
+/// under both.
+const _cpuOptionsIdentifiers = ['xnnpack', 'cpu_options'];
 
 /// Configuration options for the LiteRT CPU accelerator.
 @immutable
@@ -147,12 +155,28 @@ final class CompiledModelOptions {
   /// Creates a [CompiledModelOptions] instance.
   ///
   /// Defaults to `{Accelerator.cpu}`.
+  ///
+  /// Throws an [ArgumentError] if [cpuOptions] sets an option and
+  /// [opaqueOptions] has an entry for `'xnnpack'` or `'cpu_options'`, as only
+  /// one of the two would take effect.
   CompiledModelOptions({
     Set<Accelerator> accelerators = const {Accelerator.cpu},
     this.cpuOptions,
     Map<String, String> opaqueOptions = const {},
   }) : accelerators = Set<Accelerator>.unmodifiable(accelerators),
-       opaqueOptions = Map<String, String>.unmodifiable(opaqueOptions);
+       opaqueOptions = Map<String, String>.unmodifiable(opaqueOptions) {
+    if (cpuOptions != null && cpuOptions!.toToml().isNotEmpty) {
+      for (final identifier in _cpuOptionsIdentifiers) {
+        if (opaqueOptions.containsKey(identifier)) {
+          throw ArgumentError.value(
+            identifier,
+            'opaqueOptions',
+            'Must not contain the CPU options when cpuOptions is set.',
+          );
+        }
+      }
+    }
+  }
 
   /// Requested hardware accelerators for model compilation.
   final Set<Accelerator> accelerators;
@@ -162,6 +186,10 @@ final class CompiledModelOptions {
 
   /// Optional advanced opaque option payloads keyed by LiteRT option
   /// identifier (for example, `'gpu_options'`).
+  ///
+  /// LiteRT reads the CPU options from `'xnnpack'` or from `'cpu_options'`,
+  /// depending on its version. A payload for only one of the two is attached
+  /// under both.
   final Map<String, String> opaqueOptions;
 
   @override
@@ -252,11 +280,19 @@ T withNativeCompiledModelOptions<T>(
         }
       }
 
-      final cpuToml = effective.cpuOptions?.toToml();
-      if (cpuToml != null && cpuToml.isNotEmpty) {
-        attachOpaque('cpu_options', cpuToml);
+      // LiteRT reads the CPU options under one of two identifiers, see
+      // [_cpuOptionsIdentifiers], so attach them under both.
+      final payloads = {...effective.opaqueOptions};
+      final cpuToml = effective.cpuOptions?.toToml() ?? '';
+      final cpuPayload = cpuToml.isNotEmpty
+          ? cpuToml
+          : payloads['xnnpack'] ?? payloads['cpu_options'];
+      if (cpuPayload != null) {
+        for (final identifier in _cpuOptionsIdentifiers) {
+          payloads.putIfAbsent(identifier, () => cpuPayload);
+        }
       }
-      for (final entry in effective.opaqueOptions.entries) {
+      for (final entry in payloads.entries) {
         attachOpaque(entry.key, entry.value);
       }
     });
