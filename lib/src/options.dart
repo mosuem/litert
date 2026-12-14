@@ -17,12 +17,12 @@ enum Accelerator {
   /// GPU execution, with WebGPU on Linux and Windows, Metal on macOS and iOS,
   /// and OpenCL or OpenGL on Android.
   ///
-  /// The default prebuilt library supports the CPU only. Set the
-  /// `accelerator: gpu` user-define of the build hook to bundle the library
-  /// with GPU support, see the README. Combine with [cpu] to run the
-  /// operations on the CPU which the GPU does not support. Compiling for the
-  /// GPU fails if the GPU cannot be initialized, for example without a GPU
-  /// driver, so compile for [cpu] only in that case.
+  /// The default prebuilt library has GPU support, but needs a GPU accelerator
+  /// next to it. Set the `accelerator: gpu` user-define of the build hook to
+  /// bundle the one of upstream LiteRT, see the README. Combine with [cpu] to
+  /// run the operations on the CPU which the GPU does not support. Compiling
+  /// for the GPU fails if the GPU cannot be initialized, for example without a
+  /// GPU driver, so compile for [cpu] only in that case.
   gpu(bindings.LiteRtHwAccelerators.kLiteRtHwAcceleratorGpu),
 
   /// NPU / vendor accelerator execution via LiteRT dispatch plugins.

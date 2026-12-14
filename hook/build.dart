@@ -198,14 +198,22 @@ Future<void> _addFetchedAsset({
     releaseVersion,
   );
 
-  // Targets without a GPU accelerator get the CPU-only library, so one
-  // configuration works for all targets of an app.
+  // Targets without a libLiteRt with GPU and NPU support get the CPU-only
+  // library, so one configuration works for all targets of an app.
+  final acceleratedArtifactPath =
+      options.accelerator == LiteRtLibraryVariant.cpu
+      ? null
+      : target.acceleratedArtifactPath;
   final gpu =
-      options.accelerator == LiteRtLibraryVariant.gpu &&
-      target.hasGpuAccelerator;
+      acceleratedArtifactPath != null &&
+      options.accelerator == LiteRtLibraryVariant.gpu;
   // The accelerated libLiteRt has the same file name as the CPU-only one, and
-  // the accelerator has to be next to it, so they get a directory of their own.
-  final cacheKey = gpu ? '${target.targetKey}-gpu' : target.targetKey;
+  // loads the accelerator from its own directory. So each variant gets a
+  // directory of its own, and only the one of `accelerator: gpu` has an
+  // accelerator in it.
+  final cacheKey = acceleratedArtifactPath == null
+      ? target.targetKey
+      : '${target.targetKey}-${gpu ? 'gpu' : 'accelerated'}';
 
   Future<Uri> fetch(String artifactPath, String canonicalFileName) {
     final expectedHash = hashes[artifactPath];
@@ -227,7 +235,7 @@ Future<void> _addFetchedAsset({
   }
 
   final libLiteRt = await fetch(
-    gpu ? target.acceleratedArtifactPath! : target.artifactPath,
+    acceleratedArtifactPath ?? target.artifactPath,
     target.canonicalName,
   );
   output.assets.code.add(

@@ -8,6 +8,19 @@
 - Pass an entry of `opaqueOptions` for only one of these identifiers under
   both, and throw an `ArgumentError` when `opaqueOptions` has one of them while
   `cpuOptions` is set.
+- Bundle the `libLiteRt` with GPU and NPU support by default, on the targets
+  which have one, so that it can load a GPU accelerator which another package
+  bundles. It is 0.6 to 1.2 MB larger than the CPU-only library. Set
+  `accelerator: cpu` to bundle the CPU-only library as before.
+  `accelerator: gpu` still bundles the GPU accelerator as well.
+- Add `EnvironmentOptions.acceleratorsToRegister`, and only register the
+  accelerators a model is compiled for in the environments which
+  `CompiledModel.fromFile` and `fromBuffer` create. With the default library,
+  an environment which registers the GPU and the NPU looks for their
+  accelerators, which takes a few milliseconds, and LiteRT logs two warnings
+  if there are none. Compiling another model with the `environment` of such a
+  model now fails for accelerators which that model was not compiled for.
+  Create the environment yourself with those accelerators instead.
 
 ## 0.1.6
 

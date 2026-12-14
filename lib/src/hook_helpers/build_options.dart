@@ -27,11 +27,21 @@ enum LiteRtBuildMode {
 /// The prebuilt libraries which `buildMode: fetch` bundles, selected with the
 /// `accelerator` user-define.
 enum LiteRtLibraryVariant {
-  /// The CPU-only `libLiteRt`, the default.
+  /// The CPU-only `libLiteRt`, which cannot load accelerators. Selected with
+  /// `accelerator: cpu`.
   cpu,
 
+  /// The `libLiteRt` with GPU and NPU support, without an accelerator, on
+  /// targets which have one, and [cpu] on the others. The default, when
+  /// `accelerator` is not set.
+  ///
+  /// It runs models on the CPU, and loads a GPU accelerator at runtime if
+  /// another package bundles one next to it.
+  accelerated,
+
   /// The `libLiteRt` with GPU and NPU support plus the upstream GPU
-  /// accelerator, on targets which have one, and [cpu] on the others.
+  /// accelerator, on targets which have one, and [cpu] on the others. Selected
+  /// with `accelerator: gpu`.
   gpu,
 }
 
@@ -60,7 +70,7 @@ final class LiteRtBuildOptions {
   const LiteRtBuildOptions({
     required this.buildMode,
     required this.releaseBaseUrl,
-    this.accelerator = LiteRtLibraryVariant.cpu,
+    this.accelerator = LiteRtLibraryVariant.accelerated,
     this.library,
     this.localPath,
     this.localLibraryPath,
@@ -184,9 +194,17 @@ final class LiteRtBuildOptions {
     };
   }
 
+  /// The values of the `accelerator` user-define. Leaving it out selects
+  /// [LiteRtLibraryVariant.accelerated].
+  static const Map<String, LiteRtLibraryVariant> _accelerators =
+      <String, LiteRtLibraryVariant>{
+        'cpu': LiteRtLibraryVariant.cpu,
+        'gpu': LiteRtLibraryVariant.gpu,
+      };
+
   static LiteRtLibraryVariant _parseAccelerator(Object? raw) {
     if (raw == null) {
-      return LiteRtLibraryVariant.cpu;
+      return LiteRtLibraryVariant.accelerated;
     }
     if (raw is! String) {
       throw FormatException(
@@ -196,16 +214,16 @@ final class LiteRtBuildOptions {
         ),
       );
     }
-    return switch (raw.trim()) {
-      'cpu' => LiteRtLibraryVariant.cpu,
-      'gpu' => LiteRtLibraryVariant.gpu,
-      _ => throw FormatException(
+    final accelerator = _accelerators[raw.trim()];
+    if (accelerator == null) {
+      throw FormatException(
         _formatUsageError(
           'Unsupported accelerator "$raw". Expected one of: '
-          '${LiteRtLibraryVariant.values.map((m) => m.name).join(', ')}.',
+          '${_accelerators.keys.join(', ')}, or leave it out for the default.',
         ),
-      ),
-    };
+      );
+    }
+    return accelerator;
   }
 
   static String? _readOptionalString(HookInputUserDefines defines, String key) {
@@ -275,7 +293,9 @@ hooks:
   user_defines:
     litert:
       buildMode: fetch
-      # Optional, bundles the libraries with GPU support where available:
+      # Optional. By default, the library can load a GPU accelerator where
+      # available, but none is bundled. `gpu` also bundles the GPU accelerator,
+      # `cpu` bundles the smaller CPU-only library:
       # accelerator: gpu
 ```
 

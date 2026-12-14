@@ -33,7 +33,11 @@ void main(List<String> args) {
   print('LiteRT runtime ABI version: $runtimeAbiVersion');
   print('Loading CNN model: $modelPath');
 
-  final environment = Environment.create();
+  // The models run on the CPU, so LiteRT does not have to look for the GPU
+  // and NPU accelerators.
+  final environment = Environment.create(
+    const EnvironmentOptions(acceleratorsToRegister: {Accelerator.cpu}),
+  );
   CompiledModel? model;
   List<TensorBuffer> inputs = const [];
   List<TensorBuffer> outputs = const [];

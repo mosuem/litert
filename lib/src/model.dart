@@ -72,7 +72,9 @@ final class Model implements ffi.Finalizable {
   /// Loads a LiteRT model from the file at [path].
   ///
   /// If [environment] is omitted, an internal [Environment] is created and
-  /// disposed when this model is disposed.
+  /// disposed when this model is disposed. It registers all accelerators, as
+  /// the model can be compiled for any of them, see
+  /// [EnvironmentOptions.acceleratorsToRegister].
   factory Model.fromFile(String path, {Environment? environment}) {
     final ownsEnvironment = environment == null;
     final env = environment ?? Environment.create();
@@ -109,7 +111,9 @@ final class Model implements ffi.Finalizable {
   /// disposed. Throws an [ArgumentError] if [bytes] is empty.
   ///
   /// If [environment] is omitted, an internal [Environment] is created and
-  /// disposed when this model is disposed.
+  /// disposed when this model is disposed. It registers all accelerators, as
+  /// the model can be compiled for any of them, see
+  /// [EnvironmentOptions.acceleratorsToRegister].
   factory Model.fromBuffer(Uint8List bytes, {Environment? environment}) {
     if (bytes.isEmpty) {
       throw ArgumentError.value(

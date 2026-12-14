@@ -149,17 +149,50 @@ during the first build, verified against pinned SHA-256 digests, and cached.
 
 The libraries are built from the LiteRT 2.4.1 sources with CMake by
 [`artifacts-build.yml`](https://github.com/mosuem/litert/blob/main/.github/workflows/artifacts-build.yml).
-By default, they support the CPU only, with XNNPACK, and export only the C
-functions of the bindings. That makes most of them smaller than the official ones, for example 8.0 MB instead
-of 9.5 MB for linux-x64, and 5.1 MB instead of 8.3 MB for iOS. The exception is
-android-arm64 with 6.2 MB instead of 5.7 MB. They need glibc 2.28 on Linux, iOS 13 (14 in the arm64
-simulator), and macOS 11 (10.15 on Intel).
+They run models on the CPU with XNNPACK, and export only the C functions of the
+bindings. On the nine targets for which upstream LiteRT has a GPU accelerator,
+the default library can also load a GPU accelerator and NPU dispatch libraries
+at runtime, but does not contain one, see [GPU](#gpu). macOS x64, Windows
+arm64, Android riscv64 and the x64 iOS simulator get a CPU-only library.
+
+The default libraries are smaller than the official ones on iOS, macOS and
+Windows, for example 5.7 MB instead of 8.3 MB for iOS, about the same on
+linux-x64 with 9.3 MB instead of 9.5 MB, and larger on Android and linux-arm64,
+for example 7.3 MB instead of 5.7 MB for android-arm64. They need glibc 2.28 on
+Linux, iOS 13 (14 in the arm64 simulator), and macOS 11 (10.15 on Intel).
+
+The CPU-only libraries are 0.6 to 1.2 MB smaller than the default ones, for
+example 8.2 MB for linux-x64, 5.1 MB for iOS, and 6.2 MB for android-arm64. To
+bundle them on all targets, set the `accelerator` user-define in the
+`pubspec.yaml` of your app:
+
+```yaml
+hooks:
+  user_defines:
+    litert:
+      accelerator: cpu
+```
+
+The default library looks for the GPU and NPU accelerators when an
+`Environment` registers them. `CompiledModel.fromFile` and `fromBuffer` create
+an environment which only registers the accelerators the model is compiled
+for, so models for the CPU are not affected. An `Environment` you create
+yourself registers all of them by default. On linux-x64, that took about 7 ms
+for the first environment of a process and about 1 ms for later ones, and
+LiteRT logs two warnings each time, that no GPU and no NPU accelerator could
+be loaded. Pass the accelerators you use to avoid both:
+
+```dart
+final environment = Environment.create(
+  const EnvironmentOptions(acceleratorsToRegister: {Accelerator.cpu}),
+);
+```
 
 The package has no link hook for tree-shaking. Every model needs
 `LiteRtCreateCompiledModel`, which reaches all the kernels through the op
 resolver, so linking only the functions an application uses saves about 2%.
-In a test on linux-x64, a library exporting all 355 bound functions was
-8.22 MB, one with only the 79 functions of `package:litert/litert.dart`
+In a test on linux-x64, a CPU-only library exporting all 355 bound functions
+was 8.22 MB, one with only the 79 functions of `package:litert/litert.dart`
 8.05 MB, and one with only the four needed to run a model 8.01 MB. Leaving out the kernels which a model does not
 use would need its list of ops at build time, which is not supported.
 
@@ -186,14 +219,20 @@ final model = CompiledModel.fromFile(
 );
 ```
 
-The build hook then bundles a `libLiteRt` with GPU and NPU support, plus the
-GPU accelerator of upstream LiteRT, which `libLiteRt` loads at runtime: WebGPU
-on Linux and Windows x64, Metal on macOS arm64 and iOS, and OpenCL or OpenGL on
-Android. These are much larger, for example ~25 MB instead of 7.6 MB for
-linux-x64, ~14 MB instead of 4.8 MB for macos-arm64, and ~10 MB instead of
-5.9 MB for android-arm64. macOS x64, Windows arm64, Android riscv64 and the x64
-iOS simulator have no GPU accelerator upstream, so they get the CPU-only
-library.
+The build hook then also bundles the GPU accelerator of upstream LiteRT, which
+`libLiteRt` loads at runtime: WebGPU on Linux and Windows x64, Metal on macOS
+arm64 and iOS, and OpenCL or OpenGL on Android. The accelerators are much
+larger than `libLiteRt`. With one, the libraries are for example 26.7 MB
+instead of 9.3 MB for linux-x64, 14.9 MB instead of 5.6 MB for macos-arm64, and
+10.7 MB instead of 7.3 MB for android-arm64. macOS x64, Windows arm64, Android
+riscv64 and the x64 iOS simulator have no GPU accelerator upstream, so they get
+the CPU-only library.
+
+Without `accelerator: gpu`, the default `libLiteRt` still has GPU support, but
+there is no accelerator for it to load, so compiling for `{Accelerator.gpu}`
+fails. This is so that a package which depends on `litert`, and so cannot set
+the user-defines of your app, can bundle an accelerator itself: `libLiteRt`
+looks for it in its own directory, under the name it has upstream.
 
 With `Accelerator.cpu` in the set, LiteRT runs the operations on the CPU which
 the GPU does not support. Compiling fails if the GPU cannot be initialized, for
@@ -211,7 +250,7 @@ WebGPU on Windows uses Direct3D 12 and needs the DirectX shader compiler,
 your executable or next to `libLiteRtWebGpuAccelerator.dll` so Dawn can load
 them.
 
-`accelerator: gpu` applies to the default `fetch` build mode only.
+`accelerator` applies to the default `fetch` build mode only.
 
 ### System and local libraries
 

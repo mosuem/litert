@@ -22,9 +22,14 @@ Google: WebGPU for Linux and Windows x64 from the `ai-edge-litert` wheels,
 Metal for macOS arm64 and iOS from `LiteRtMetalAccelerator.xcframework.zip`,
 and OpenCL and OpenGL for Android from the `litert-gpu` AAR. The license and
 third-party notices of the AAR are added to the release as
-`LICENSE-litert-gpu.txt` and `THIRD_PARTY_NOTICE-litert-gpu.txt`. The build
-hook bundles these with `accelerator: gpu`. That makes 31 libraries, two
-notices, and a `SHA256SUMS.txt`.
+`LICENSE-litert-gpu.txt` and `THIRD_PARTY_NOTICE-litert-gpu.txt`. That makes
+31 libraries, two notices, and a `SHA256SUMS.txt`.
+
+By default, the build hook bundles `libLiteRt-accelerated-<target>` without
+the accelerator, so that another package can bundle one. With
+`accelerator: gpu` it bundles the accelerator as well, and with
+`accelerator: cpu` the CPU-only library, which is also what the four targets
+without a GPU accelerator get.
 
 `.github/scripts/patch_litert.py` changes
 the upstream link of the library from `--whole-archive` (`-all_load` on Apple)

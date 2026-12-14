@@ -82,6 +82,9 @@ final class CompiledModel implements ffi.Finalizable {
   ///
   /// If [environment] is omitted, `model.environment` is used. Neither [model]
   /// nor [environment] is disposed when this [CompiledModel] is disposed.
+  ///
+  /// The environment has to have registered the accelerators of [options], see
+  /// [EnvironmentOptions.acceleratorsToRegister].
   factory CompiledModel.fromModel(
     Model model, {
     Environment? environment,
@@ -106,14 +109,16 @@ final class CompiledModel implements ffi.Finalizable {
   ///
   /// The internally loaded [Model] (and internally created [Environment], when
   /// [environment] is omitted) are disposed automatically when this
-  /// [CompiledModel] is disposed.
+  /// [CompiledModel] is disposed. The internally created [Environment] only
+  /// registers the accelerators of [options], see
+  /// [EnvironmentOptions.acceleratorsToRegister].
   factory CompiledModel.fromFile(
     String path, {
     Environment? environment,
     CompiledModelOptions? options,
   }) {
     final ownsEnvironment = environment == null;
-    final env = environment ?? Environment.create();
+    final env = environment ?? _createEnvironmentFor(options);
     Model? model;
     try {
       model = Model.fromFile(path, environment: env);
@@ -144,14 +149,16 @@ final class CompiledModel implements ffi.Finalizable {
   ///
   /// The internally loaded [Model] (and internally created [Environment], when
   /// [environment] is omitted) are disposed automatically when this
-  /// [CompiledModel] is disposed.
+  /// [CompiledModel] is disposed. The internally created [Environment] only
+  /// registers the accelerators of [options], see
+  /// [EnvironmentOptions.acceleratorsToRegister].
   factory CompiledModel.fromBuffer(
     Uint8List bytes, {
     Environment? environment,
     CompiledModelOptions? options,
   }) {
     final ownsEnvironment = environment == null;
-    final env = environment ?? Environment.create();
+    final env = environment ?? _createEnvironmentFor(options);
     Model? model;
     try {
       model = Model.fromBuffer(bytes, environment: env);
@@ -772,6 +779,18 @@ final class CompiledModel implements ffi.Finalizable {
     }
     return outputs[outputIndex];
   }
+
+  /// Creates the environment of a model which is compiled without one.
+  ///
+  /// It only registers the accelerators which the model is compiled for, so
+  /// that LiteRT does not look for the others.
+  static Environment _createEnvironmentFor(CompiledModelOptions? options) =>
+      Environment.create(
+        EnvironmentOptions(
+          acceleratorsToRegister:
+              (options ?? CompiledModelOptions()).accelerators,
+        ),
+      );
 
   static bindings.LiteRtCompiledModel _createCompiledModelHandle(
     bindings.LiteRtEnvironment envHandle,

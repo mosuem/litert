@@ -7,6 +7,7 @@ import 'package:ffi/ffi.dart';
 import 'package:meta/meta.dart';
 
 import 'bindings/litert_bindings.g.dart' as bindings;
+import 'options.dart' show Accelerator;
 import 'status.dart';
 
 /// Returns the ABI version string of the loaded LiteRT native runtime.
@@ -63,6 +64,7 @@ final class EnvironmentOptions {
     this.compilerCacheDir,
     this.runtimeLibraryDir,
     this.autoRegisterAccelerators,
+    this.acceleratorsToRegister,
     this.minLoggerSeverity,
   });
 
@@ -84,7 +86,63 @@ final class EnvironmentOptions {
   /// When `false`, sets `kLiteRtEnvOptionTagAutoRegisterAccelerators` to
   /// `kLiteRtHwAcceleratorNone` (`0`). When `true`, enables CPU, GPU, and NPU
   /// auto-registration. When `null`, uses the LiteRT runtime default.
+  ///
+  /// To register some of them, use [acceleratorsToRegister] instead.
   final bool? autoRegisterAccelerators;
+
+  /// The hardware accelerators to register when creating the environment.
+  ///
+  /// Sets `kLiteRtEnvOptionTagAutoRegisterAccelerators` to their bitmask. An
+  /// empty set registers none, like `autoRegisterAccelerators: false`. When
+  /// `null`, [autoRegisterAccelerators] applies, and if that is `null` as
+  /// well, the LiteRT runtime default, which registers all of them.
+  ///
+  /// LiteRT looks for the GPU and NPU accelerators when it registers them,
+  /// which takes a few milliseconds for the first environment of a process,
+  /// and logs a warning for each one it does not find. An environment for
+  /// models which run on the CPU avoids both with `{Accelerator.cpu}`.
+  ///
+  /// A model can only be compiled for the GPU or the NPU in an environment
+  /// which has registered them. Without [Accelerator.cpu], models still run on
+  /// the CPU, but without XNNPACK, which is much slower.
+  ///
+  /// [Environment.create] throws an [ArgumentError] if both this and
+  /// [autoRegisterAccelerators] are set.
+  final Set<Accelerator>? acceleratorsToRegister;
+
+  /// The bitmask of `LiteRtHwAccelerators` for
+  /// `kLiteRtEnvOptionTagAutoRegisterAccelerators`, from
+  /// [acceleratorsToRegister] or [autoRegisterAccelerators], or `null` if
+  /// neither is set.
+  ///
+  /// Throws an [ArgumentError] if both are set.
+  @visibleForTesting
+  int? get autoRegisterAcceleratorsMask {
+    final accelerators = acceleratorsToRegister;
+    final all = autoRegisterAccelerators;
+    if (accelerators != null && all != null) {
+      throw ArgumentError(
+        'Set either acceleratorsToRegister or autoRegisterAccelerators, not '
+        'both (acceleratorsToRegister: $accelerators, '
+        'autoRegisterAccelerators: $all).',
+      );
+    }
+    if (accelerators != null) {
+      var mask = bindings.LiteRtHwAccelerators.kLiteRtHwAcceleratorNone;
+      for (final accelerator in accelerators) {
+        mask |= accelerator.nativeFlag;
+      }
+      return mask;
+    }
+    return switch (all) {
+      null => null,
+      true =>
+        bindings.LiteRtHwAccelerators.kLiteRtHwAcceleratorCpu |
+            bindings.LiteRtHwAccelerators.kLiteRtHwAcceleratorGpu |
+            bindings.LiteRtHwAccelerators.kLiteRtHwAcceleratorNpu,
+      false => bindings.LiteRtHwAccelerators.kLiteRtHwAcceleratorNone,
+    };
+  }
 
   /// Minimum log severity emitted by the LiteRT default logger.
   final LiteRtLogSeverity? minLoggerSeverity;
@@ -100,6 +158,7 @@ final class EnvironmentOptions {
         compilerCacheDir == other.compilerCacheDir &&
         runtimeLibraryDir == other.runtimeLibraryDir &&
         autoRegisterAccelerators == other.autoRegisterAccelerators &&
+        _setEquals(acceleratorsToRegister, other.acceleratorsToRegister) &&
         minLoggerSeverity == other.minLoggerSeverity;
   }
 
@@ -110,8 +169,18 @@ final class EnvironmentOptions {
     compilerCacheDir,
     runtimeLibraryDir,
     autoRegisterAccelerators,
+    acceleratorsToRegister == null
+        ? null
+        : Object.hashAllUnordered(acceleratorsToRegister!),
     minLoggerSeverity,
   );
+}
+
+bool _setEquals<T>(Set<T>? a, Set<T>? b) {
+  if (a == null || b == null) {
+    return a == null && b == null;
+  }
+  return a.length == b.length && a.containsAll(b);
 }
 
 final class _EnvironmentResources {
@@ -145,6 +214,13 @@ final class Environment implements ffi.Finalizable {
   }
 
   /// Creates a new LiteRT [Environment] with optional [options].
+  ///
+  /// Without [EnvironmentOptions.acceleratorsToRegister], LiteRT registers
+  /// all accelerators, and looks for the GPU and NPU ones to do so.
+  ///
+  /// Throws an [ArgumentError] if [options] sets both
+  /// [EnvironmentOptions.acceleratorsToRegister] and
+  /// [EnvironmentOptions.autoRegisterAccelerators].
   factory Environment.create([EnvironmentOptions? options]) {
     return using((arena) {
       final entries = <_EnvOptionEntry>[];
@@ -183,18 +259,14 @@ final class Environment implements ffi.Finalizable {
             ),
           );
         }
-        if (options.autoRegisterAccelerators != null) {
-          final mask = options.autoRegisterAccelerators!
-              ? bindings.LiteRtHwAccelerators.kLiteRtHwAcceleratorCpu |
-                    bindings.LiteRtHwAccelerators.kLiteRtHwAcceleratorGpu |
-                    bindings.LiteRtHwAccelerators.kLiteRtHwAcceleratorNpu
-              : bindings.LiteRtHwAccelerators.kLiteRtHwAcceleratorNone;
+        final autoRegisterMask = options.autoRegisterAcceleratorsMask;
+        if (autoRegisterMask != null) {
           entries.add(
             _EnvOptionEntry.integer(
               bindings
                   .LiteRtEnvOptionTag
                   .kLiteRtEnvOptionTagAutoRegisterAccelerators,
-              mask,
+              autoRegisterMask,
             ),
           );
         }
