@@ -55,8 +55,8 @@ final class LiteRtTarget {
 
   String get _extension => canonicalName.split('.').last;
 
-  /// File name of the prebuilt library of this target in the GitHub releases
-  /// of `mosuem/litert` (e.g. `libLiteRt-linux-x64.so`).
+  /// File name of the prebuilt CPU-only library of this target in the GitHub
+  /// releases of `mosuem/litert` (e.g. `libLiteRt-linux-x64.so`).
   String get artifactPath => 'libLiteRt-$targetKey.$_extension';
 
   /// Whether there are prebuilt GPU libraries for this target, see
@@ -66,6 +66,9 @@ final class LiteRtTarget {
   /// File name of the prebuilt `libLiteRt` with GPU and NPU support of this
   /// target in the GitHub releases (e.g. `libLiteRt-accelerated-linux-x64.so`),
   /// or `null` if there is none.
+  ///
+  /// The build hook bundles it by default, and [artifactPath] if there is
+  /// none or with `accelerator: cpu`.
   String? get acceleratedArtifactPath =>
       hasGpuAccelerator ? 'libLiteRt-accelerated-$targetKey.$_extension' : null;
 

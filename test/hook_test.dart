@@ -936,32 +936,27 @@ void main() {
         // 1. Test against pinned override: hash mismatch rejects untrusted
         // bytes even when user-defines try to inject matching hash keys.
         const testVersion = '2.4.1-test';
+        // Without `accelerator`, the hook fetches the accelerated library.
+        const artifactPath = 'libLiteRt-accelerated-linux-x64.so';
         await expectLater(
           () => testCodeBuildHook(
             mainMethod: (args) => build_hook.runLiteRtBuildHook(
               args,
-              fileHashesOverride: <String, String>{
-                'libLiteRt-linux-x64.so': '0' * 64,
-              },
+              fileHashesOverride: <String, String>{artifactPath: '0' * 64},
               versionOverride: testVersion,
             ),
             targetOS: OS.linux,
             targetArchitecture: Architecture.x64,
             userDefines: _userDefines(<String, Object?>{
               'releaseBaseUrl': 'http://127.0.0.1:${server.port}',
-              'fileHashes': <String, String>{
-                'libLiteRt-linux-x64.so': untrustedHash,
-              },
+              'fileHashes': <String, String>{artifactPath: untrustedHash},
               'sha256': untrustedHash,
             }),
             check: (_, _) {},
           ),
           throwsA(isA<ArtifactHashMismatchException>()),
         );
-        expect(
-          requestedPaths,
-          equals(<String>['/$testVersion/libLiteRt-linux-x64.so']),
-        );
+        expect(requestedPaths, equals(<String>['/$testVersion/$artifactPath']));
 
         // 2. Test real build_hook.main directly against pinned hashes.dart.
         await expectLater(
@@ -971,9 +966,7 @@ void main() {
             targetArchitecture: Architecture.x64,
             userDefines: _userDefines(<String, Object?>{
               'releaseBaseUrl': 'http://127.0.0.1:${server.port}',
-              'fileHashes': <String, String>{
-                'libLiteRt-linux-x64.so': untrustedHash,
-              },
+              'fileHashes': <String, String>{artifactPath: untrustedHash},
               'sha256': untrustedHash,
             }),
             check: (_, _) {},
@@ -1051,6 +1044,34 @@ void main() {
         }
       },
     );
+
+    test('unsupported accelerator names the accepted values', () async {
+      // The default has no value of its own, it is selected by leaving
+      // `accelerator` out.
+      for (final value in <String>['npu', 'accelerated', '']) {
+        await expectLater(
+          () => testCodeBuildHook(
+            mainMethod: build_hook.main,
+            targetOS: OS.linux,
+            targetArchitecture: Architecture.x64,
+            userDefines: _userDefines(<String, Object?>{'accelerator': value}),
+            check: (_, _) {},
+          ),
+          throwsA(
+            isA<FormatException>().having(
+              (e) => e.message,
+              'message',
+              allOf(
+                contains('Unsupported accelerator "$value"'),
+                contains('Expected one of: cpu, gpu, or leave it out'),
+                contains('user_defines'),
+              ),
+            ),
+          ),
+          reason: 'Should reject accelerator "$value"',
+        );
+      }
+    });
 
     test('LinkModePreference.static throws UnsupportedError', () async {
       await expectLater(
@@ -1160,10 +1181,17 @@ void main() {
       await server.close(force: true);
     });
 
+    // Without `accelerator`, the hook fetches the libLiteRt with GPU and NPU
+    // support, without the accelerator, and the CPU-only one for the targets
+    // which have none.
     for (final target in prebuiltLiteRtTargets) {
       test('fetch + verify succeeds for ${target.targetKey}', () async {
         requestedPaths.clear();
-        final artifactPath = target.artifactPath;
+        final artifactPath =
+            target.acceleratedArtifactPath ?? target.artifactPath;
+        final cacheKey = target.hasGpuAccelerator
+            ? '${target.targetKey}-accelerated'
+            : target.targetKey;
         await testCodeBuildHook(
           mainMethod: (args) => build_hook.runLiteRtBuildHook(
             args,
@@ -1192,8 +1220,8 @@ void main() {
               equals(target.canonicalName),
             );
             expect(
-              asset.file!.toFilePath(),
-              contains(p.join('litert-$testVersion', target.targetKey)),
+              p.dirname(asset.file!.toFilePath()),
+              endsWith(p.join('litert-$testVersion', cacheKey)),
             );
             expect(
               File.fromUri(asset.file!).readAsBytesSync(),
@@ -1262,14 +1290,14 @@ void main() {
               equals(target.gpuAcceleratorName),
             );
             // libLiteRt looks for the accelerator in its own directory, and
-            // the CPU-only libLiteRt has a directory of its own.
+            // the other variants of libLiteRt have directories of their own.
             expect(
               p.dirname(litert.file!.toFilePath()),
               equals(p.dirname(accelerator.file!.toFilePath())),
             );
             expect(
-              litert.file!.toFilePath(),
-              contains(
+              p.dirname(litert.file!.toFilePath()),
+              endsWith(
                 p.join('litert-$testVersion', '${target.targetKey}-gpu'),
               ),
             );
@@ -1286,28 +1314,164 @@ void main() {
       });
     }
 
-    test('accelerator: cpu fetches the CPU-only library', () async {
-      requestedPaths.clear();
-      await testCodeBuildHook(
-        mainMethod: (args) => build_hook.runLiteRtBuildHook(
-          args,
-          fileHashesOverride: testHashes,
-          versionOverride: testVersion,
-        ),
-        targetOS: OS.linux,
-        targetArchitecture: Architecture.x64,
+    for (final target in prebuiltLiteRtTargets) {
+      test('accelerator: cpu fetches the CPU-only library for '
+          '${target.targetKey}', () async {
+        requestedPaths.clear();
+        await testCodeBuildHook(
+          mainMethod: (args) => build_hook.runLiteRtBuildHook(
+            args,
+            fileHashesOverride: testHashes,
+            versionOverride: testVersion,
+          ),
+          targetOS: target.os,
+          targetArchitecture: target.architecture,
+          targetIOSSdk: target.iosSdk ?? IOSSdk.iPhoneOS,
+          userDefines: _userDefines(<String, Object?>{
+            'accelerator': 'cpu',
+            'releaseBaseUrl': 'http://127.0.0.1:${server.port}',
+          }),
+          check: (input, output) {
+            expect(
+              requestedPaths,
+              equals(<String>['/$testVersion/${target.artifactPath}']),
+            );
+            expect(output.assets.code, hasLength(1));
+            final asset = output.assets.code.single;
+            expect(asset.id, equals('package:litert/$litertAssetName'));
+            expect(
+              p.dirname(asset.file!.toFilePath()),
+              endsWith(p.join('litert-$testVersion', target.targetKey)),
+            );
+            expect(
+              File.fromUri(asset.file!).readAsBytesSync(),
+              equals(payloads[target.artifactPath]),
+            );
+          },
+        );
+      });
+    }
+
+    // Runs the hook for [target] with the given `accelerator` in
+    // [workspaceDir], with the cache which the runs of a project share.
+    Future<List<CodeAsset>> fetchWithSharedCache(
+      Directory workspaceDir,
+      LiteRtTarget target,
+      String? accelerator,
+    ) async {
+      final output = await _invokeHookWithSharedDir(
+        workspaceDir: workspaceDir,
+        outputDirectoryShared: workspaceDir.uri.resolve('shared/'),
+        target: target,
         userDefines: _userDefines(<String, Object?>{
-          'accelerator': 'cpu',
+          'accelerator': ?accelerator,
           'releaseBaseUrl': 'http://127.0.0.1:${server.port}',
         }),
-        check: (input, output) {
-          expect(
-            requestedPaths,
-            equals(<String>['/$testVersion/libLiteRt-linux-x64.so']),
-          );
-          expect(output.assets.code, hasLength(1));
-        },
+        fileHashesOverride: testHashes,
+        versionOverride: testVersion,
+        runId: 'run-${accelerator ?? 'default'}',
       );
+      return output.assets.code;
+    }
+
+    List<String> siblings(CodeAsset asset) => <String>[
+      for (final entity in File.fromUri(asset.file!).parent.listSync())
+        p.basename(entity.path),
+    ]..sort();
+
+    test('only accelerator: gpu has the accelerator next to libLiteRt, also '
+        'after fetching it', () async {
+      const target = LiteRtTarget.linuxX64;
+      final workspaceDir = await Directory.systemTemp.createTemp(
+        'litert_variants_test_',
+      );
+      addTearDown(() => workspaceDir.delete(recursive: true));
+
+      // The accelerated libLiteRt loads the accelerator from its own
+      // directory. `accelerator: gpu` runs first, so that a shared directory
+      // would leave the accelerator next to the libLiteRt of the others.
+      final gpu = await fetchWithSharedCache(workspaceDir, target, 'gpu');
+      final unset = await fetchWithSharedCache(workspaceDir, target, null);
+      final cpu = await fetchWithSharedCache(workspaceDir, target, 'cpu');
+
+      expect(gpu, hasLength(2));
+      expect(unset, hasLength(1));
+      expect(cpu, hasLength(1));
+      expect(
+        siblings(gpu.first),
+        equals(<String>[target.canonicalName, target.gpuAcceleratorName!]),
+      );
+      expect(siblings(unset.single), equals(<String>[target.canonicalName]));
+      expect(siblings(cpu.single), equals(<String>[target.canonicalName]));
+
+      expect(
+        File.fromUri(unset.single.file!).readAsBytesSync(),
+        equals(payloads[target.acceleratedArtifactPath]),
+      );
+      expect(
+        File.fromUri(gpu.first.file!).readAsBytesSync(),
+        equals(payloads[target.acceleratedArtifactPath]),
+      );
+      expect(
+        File.fromUri(cpu.single.file!).readAsBytesSync(),
+        equals(payloads[target.artifactPath]),
+      );
+      expect(
+        requestedPaths,
+        equals(<String>[
+          '/$testVersion/${target.acceleratedArtifactPath}',
+          '/$testVersion/${target.gpuAcceleratorArtifactPath}',
+          '/$testVersion/${target.acceleratedArtifactPath}',
+          '/$testVersion/${target.artifactPath}',
+        ]),
+      );
+    });
+
+    test('targets without an accelerated library get the CPU-only library '
+        'with every accelerator', () async {
+      final targets = <LiteRtTarget>[
+        for (final target in prebuiltLiteRtTargets)
+          if (target.acceleratedArtifactPath == null) target,
+      ];
+      expect(
+        targets,
+        equals(<LiteRtTarget>[
+          LiteRtTarget.macosX64,
+          LiteRtTarget.windowsArm64,
+          LiteRtTarget.androidRiscv64,
+          LiteRtTarget.iosX64Sim,
+        ]),
+      );
+
+      for (final target in targets) {
+        requestedPaths.clear();
+        final workspaceDir = await Directory.systemTemp.createTemp(
+          'litert_variants_test_',
+        );
+        addTearDown(() => workspaceDir.delete(recursive: true));
+
+        final files = <Uri>{};
+        for (final accelerator in <String?>[null, 'gpu', 'cpu']) {
+          final assets = await fetchWithSharedCache(
+            workspaceDir,
+            target,
+            accelerator,
+          );
+          expect(assets, hasLength(1), reason: '$target with $accelerator');
+          expect(
+            File.fromUri(assets.single.file!).readAsBytesSync(),
+            equals(payloads[target.artifactPath]),
+            reason: '$target with $accelerator',
+          );
+          files.add(assets.single.file!);
+        }
+        // One file, downloaded once.
+        expect(files, hasLength(1), reason: '$target');
+        expect(
+          requestedPaths,
+          equals(<String>['/$testVersion/${target.artifactPath}']),
+        );
+      }
     });
 
     test('follows HTTP 302 redirects and verifies SHA-256', () async {
@@ -1327,8 +1491,8 @@ void main() {
           expect(
             requestedPaths,
             equals(<String>[
-              '/redirect/$testVersion/libLiteRt-linux-x64.so',
-              '/cdn/libLiteRt-linux-x64.so',
+              '/redirect/$testVersion/libLiteRt-accelerated-linux-x64.so',
+              '/cdn/libLiteRt-accelerated-linux-x64.so',
             ]),
           );
           expect(output.assets.code, hasLength(1));
@@ -1651,7 +1815,7 @@ void main() {
       'end-to-end 3-invocation hook run shares cache (0 GETs on run 2) and recovers corrupt cache',
       () async {
         const target = LiteRtTarget.linuxX64;
-        final artifactPath = target.artifactPath;
+        final artifactPath = target.acceleratedArtifactPath!;
         final libBytes = syntheticBinaryPayload(target, 'e2e-litert');
         final hashes = <String, String>{
           artifactPath: sha256.convert(libBytes).toString(),

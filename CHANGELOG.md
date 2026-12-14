@@ -8,6 +8,12 @@
 - Pass an entry of `opaqueOptions` for only one of these identifiers under
   both, and throw an `ArgumentError` when `opaqueOptions` has one of them while
   `cpuOptions` is set.
+- Bundle the `libLiteRt` with GPU and NPU support by default, on the targets
+  which have one, so that it can load a GPU accelerator which another package
+  bundles. It is 0.6 to 1.2 MB larger than the CPU-only library, and LiteRT
+  logs two warnings when it creates an environment and finds no accelerator.
+  Set `accelerator: cpu` to bundle the CPU-only library as before.
+  `accelerator: gpu` still bundles the GPU accelerator as well.
 
 ## 0.1.6
 
