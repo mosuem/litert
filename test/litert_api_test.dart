@@ -18,6 +18,68 @@ Environment _createSilentEnv() => Environment.create(
   const EnvironmentOptions(minLoggerSeverity: LiteRtLogSeverity.silent),
 );
 
+/// The number of threads of this process with the name [name], on Linux.
+///
+/// Threads may exit meanwhile, for example the ones of another test file, as
+/// the test files run as isolates of one process.
+int _threadsNamed(String name) {
+  List<FileSystemEntity> tasks;
+  for (var attempt = 0; ; attempt++) {
+    try {
+      tasks = Directory('/proc/self/task').listSync();
+      break;
+    } on FileSystemException {
+      // A thread exited while listing them.
+      if (attempt == 100) {
+        rethrow;
+      }
+    }
+  }
+  var threads = 0;
+  for (final task in tasks) {
+    try {
+      final taskName = File(p.join(task.path, 'comm')).readAsStringSync();
+      if (taskName.trim() == name) {
+        threads++;
+      }
+    } on FileSystemException {
+      // The thread has exited.
+    }
+  }
+  return threads;
+}
+
+/// The number of threads which a model compiled with [options] starts.
+///
+/// Linux only. A thread inherits the name of the thread which starts it, so
+/// this renames the calling thread and counts the other threads with that
+/// name while the model is alive. The threads of the other test files have
+/// other names.
+int _threadsOfModel(Environment env, CompiledModelOptions options) {
+  const name = 'litert-test';
+  final comm = File('/proc/thread-self/comm');
+  final originalName = comm.readAsStringSync().trim();
+  comm.writeAsStringSync(name);
+  try {
+    final model = CompiledModel.fromFile(
+      _fixturePath('add_simple.tflite'),
+      environment: env,
+      options: options,
+    );
+    try {
+      model.runFloat32([
+        Float32List.fromList([1.0, 2.0, 3.0, 4.0]),
+      ]);
+      // Without the calling thread.
+      return _threadsNamed(name) - 1;
+    } finally {
+      model.dispose();
+    }
+  } finally {
+    comm.writeAsStringSync(originalName);
+  }
+}
+
 void main() {
   group('Runtime ABI version', tags: ['tier1'], () {
     test('runtimeAbiVersion returns a valid version string', () {
@@ -362,6 +424,81 @@ void main() {
         }
       } finally {
         env.dispose();
+      }
+    });
+
+    test(
+      'CpuOptions.numThreads sets the number of threads',
+      skip: Platform.isLinux ? false : 'Counts the threads through /proc.',
+      () {
+        final env = _createSilentEnv();
+        try {
+          // XNNPACK starts one thread less, as the calling thread works too.
+          for (final numThreads in [1, 4, 2]) {
+            expect(
+              _threadsOfModel(
+                env,
+                CompiledModelOptions(
+                  cpuOptions: CpuOptions(numThreads: numThreads),
+                ),
+              ),
+              equals(numThreads - 1),
+              reason: 'numThreads: $numThreads',
+            );
+          }
+        } finally {
+          env.dispose();
+        }
+      },
+    );
+
+    test('opaqueOptions sets the CPU options under either identifier', () {
+      // LiteRT 2.4.0 and 2.4.1 read 'cpu_options', the others 'xnnpack'.
+      const payload = 'kernel_mode = "builtin"\n';
+      final env = _createSilentEnv();
+      try {
+        for (final opaqueOptions in [
+          {'xnnpack': payload},
+          {'cpu_options': payload},
+          {'xnnpack': payload, 'cpu_options': payload},
+        ]) {
+          final model = CompiledModel.fromFile(
+            _fixturePath('add_simple.tflite'),
+            environment: env,
+            options: CompiledModelOptions(opaqueOptions: opaqueOptions),
+          );
+          try {
+            expect(
+              model.isFullyAccelerated,
+              isFalse,
+              reason: 'opaqueOptions: $opaqueOptions',
+            );
+          } finally {
+            model.dispose();
+          }
+        }
+      } finally {
+        env.dispose();
+      }
+    });
+
+    test('CompiledModelOptions rejects CPU options given twice', () {
+      for (final identifier in ['xnnpack', 'cpu_options']) {
+        expect(
+          () => CompiledModelOptions(
+            cpuOptions: CpuOptions(numThreads: 2),
+            opaqueOptions: {identifier: 'num_threads = 4\n'},
+          ),
+          throwsArgumentError,
+        );
+        // CPU options without a field attach nothing.
+        expect(
+          CompiledModelOptions(
+            cpuOptions: CpuOptions(),
+            opaqueOptions: {identifier: 'num_threads = 4\n'},
+          ).opaqueOptions,
+          hasLength(1),
+        );
       }
     });
   });
