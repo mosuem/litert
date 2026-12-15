@@ -733,7 +733,8 @@ jobs:
 
   # The required status check for branch protection. The builds above are
   # skipped on pull requests that do not touch the native build, which counts
-  # as success. Failed or cancelled builds fail this check.
+  # as success. Any other result (such as failure, cancelled, or abandoned)
+  # fails this check.
   native-builds:
     name: Native builds
     if: always()
@@ -745,8 +746,8 @@ jobs:
           RESULTS: ${{ toJSON(needs.*.result) }}
         run: |
           echo "$RESULTS"
-          if grep -qE '"(failure|cancelled)"' <<<"$RESULTS"; then
-            echo "::error::A native build failed or was cancelled."
+          if ! jq -e 'type == "array" and length > 0 and all(. == "success" or . == "skipped")' <<<"$RESULTS" >/dev/null; then
+            echo "::error::A native build did not succeed."
             exit 1
           fi
 
