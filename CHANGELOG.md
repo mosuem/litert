@@ -1,3 +1,7 @@
+## 0.1.8-wip
+
+- Update the prebuilt libraries to LiteRT [2.4.2](https://github.com/google-ai-edge/LiteRT/releases/tag/v2.4.2).
+
 ## 0.1.7
 
 - Pass `CompiledModelOptions.cpuOptions` to LiteRT under both identifiers which
