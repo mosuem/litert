@@ -10,6 +10,7 @@ on:
   workflow_run:
     workflows:
       - CI
+      - Build and Release LiteRT Prebuilt Artifacts
     types: [completed]
 
 jobs:
@@ -49,10 +50,26 @@ jobs:
               exit 0
             fi
           fi
-          stuck="$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs" --paginate \
-            --jq '.jobs[] | select(.conclusion == "cancelled" and (.steps | length) == 0) | .name')"
+          jobs="$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs" --paginate \
+            | jq -s '[.[].jobs[]]')"
+          stuck="$(jq -r '.[] | select(.conclusion == "cancelled" and (.steps | length) == 0) | .name' <<<"$jobs")"
           if [ -z "$stuck" ]; then
             echo "No jobs were cancelled without a runner."
+            exit 0
+          fi
+          # Skip if another job genuinely failed or was cancelled mid-run, so
+          # we do not keep retrying a broken or manually cancelled run. The
+          # `Native builds` gate is expected to fail whenever a build job is
+          # abandoned without a runner.
+          other_failures="$(jq -r '.[] | select(
+            .conclusion != "success" and
+            .conclusion != "skipped" and
+            (.conclusion != "cancelled" or (.steps | length) > 0) and
+            (.name != "Native builds" or .conclusion != "failure")
+          ) | "\(.name) (\(.conclusion))"' <<<"$jobs")"
+          if [ -n "$other_failures" ]; then
+            echo "Other jobs failed or were cancelled mid-run, skipping:"
+            echo "$other_failures"
             exit 0
           fi
           echo "Jobs cancelled without a runner:"
