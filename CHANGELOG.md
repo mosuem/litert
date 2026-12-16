@@ -1,4 +1,4 @@
-## 0.1.7-wip
+## 0.1.7
 
 - Pass `CompiledModelOptions.cpuOptions` to LiteRT under both identifiers which
   it has used for the CPU options, `xnnpack` and `cpu_options`. LiteRT 2.4.0
