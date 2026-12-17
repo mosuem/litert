@@ -8,69 +8,69 @@
 //    dart run tool/regenerate_hashes.dart --version <tag>
 //
 
-const String version = 'binaries-2.4.1-20261211-aa3e8fd93a3a';
+const String version = 'binaries-2.5.0-20261217-c345e53696b7';
 
 const Map<String, String> fileHashes = <String, String>{
   'libLiteRt-accelerated-android-arm.so':
-      '557e24f6dbe13f062b93fc5f27818bb3be205e134275ba1ba8f6e29e078c94c0',
+      'f23fff4994b4fb3eb9c50b8530a158ab79eae39aeb93468bdb5ae841403ee833',
   'libLiteRt-accelerated-android-arm64.so':
-      '7fcadc45b9b7b8f9bedb0e6160c8264d9ac4f780499e8d30203c6ce885b57fb0',
+      '683934e9963a6db12f72a772ec80a2585939f95a7b943a16f6ed573513987221',
   'libLiteRt-accelerated-android-x64.so':
-      '7307d29324b0977c53536da57c1a1ed5af9420d264c7fb428ecd00e477c41651',
+      'e3f683d677a6d9f317283ad8a95974467890c80d6b976fbc9c9e83224eb54fe6',
   'libLiteRt-accelerated-ios-arm64-sim.dylib':
-      '88dbb17efe791f4139af90348f3a1ae5729f4c35769fcdc443cc7322b32693ff',
+      '53c51e79aa02cc8a6d6a15943470a52d2e1aa5acd491d61d23501a811d7049ac',
   'libLiteRt-accelerated-ios-arm64.dylib':
-      '37cb6bfd07c0bbdf5069cd91b1104ae5ee662c3ef8dbab0220ce2d36cedcdfa7',
+      '98a078c5f1fbc8012d9124e7f05e6d3dcc62b010b286d936640dcb28a6050360',
   'libLiteRt-accelerated-linux-arm64.so':
-      '06756b91095b0ce8fb8675b84f50af1004b785c5635115a2ed80469ecf8050be',
+      '032a75061a2e1490813096f69960626208a8b1332690d970a5be1a245433dc08',
   'libLiteRt-accelerated-linux-x64.so':
-      '901196f0bf164069ae2e0328f6d15b83b91e3c9bfed04f70db5246894b1d7df2',
+      '52776ecb639646f71d88012c43528358b9aa40036a6e4e68bdf3e7debb4f2b0f',
   'libLiteRt-accelerated-macos-arm64.dylib':
-      'f8c612e014fe766c7cc4c689f2112a502b2dc9b8672ea03e49180adb6ef745cb',
+      '24fc30434c3257dececdb1ff876c0fe9a6593b23f335115e883b7e3cfd2d2126',
   'libLiteRt-accelerated-windows-x64.dll':
-      '3ad4f6d39e27cf00f242eb0af019584b38464592e61e0c98ce43eb7d1654e93c',
+      '11614193b8f350e1203fa483dc7eced09384e3d157dff204450e7233def62c7c',
   'libLiteRt-android-arm.so':
-      'b81ae3c9dd4933f5ab8baa13cef6ad8c31e8130fc1a446258c837db8942b2b8d',
+      '3142f4b741464581eb9bcd5b8a4e9c9c332e7e67e2fc0bb0711fc0837b7604f2',
   'libLiteRt-android-arm64.so':
-      'd2e63a80e23914325e4e751566e3e96ecb15dccdf9df1fa0b88465b5e6f1bd10',
+      '28bf47233709bdb0202817b0e55917ed9d6916d1a3a2392a3d734895bdc5665f',
   'libLiteRt-android-riscv64.so':
-      'a85ca0d2c740b05a3380b5bb9029a9d39a39d91e4db8a459445ab2b8f322b249',
+      'd2e422bf53a5a542edfa24de7e9a1d179174d1c6f0c34a6f7a03a3935bb51838',
   'libLiteRt-android-x64.so':
-      '2270cb294a37a0538a261d88006eb72ac3b1e5fc6bec1cc68d46973fe7b3dbb4',
+      'f8e942e235c98bdd5ecddf7d6012bee263a287541fde630e235ef41eccf6c146',
   'libLiteRt-ios-arm64-sim.dylib':
-      'ae9fd2031b94cbf57314fc7c2203cbc446b3bc1818d1ba4e1bf1e4071b177b64',
+      '6ff5fcb02187697f30c76fde20259fc01167bcf3200338adfadd9612cbbb30a3',
   'libLiteRt-ios-arm64.dylib':
-      '13cfa494f59db4b1b53d04a5336ce98029691d311960f2dad4688ede73cf90ca',
+      'ceffcdc1619d36b948991650e41071ceef09a7a1ff060476a4b6ad518d4d53fd',
   'libLiteRt-ios-x64-sim.dylib':
-      'b9ee755545b3ed9dfbee43ef38c628ebdf3d2ca3e676bd9e6ecdddb79f3b3500',
+      '095354d076c596ba58ca88ff7635029b18ffe4d697c514a9101c744d84eeb354',
   'libLiteRt-linux-arm64.so':
-      '9648b904eb1ae80f2dc01edac6f46ecc9d0d533c48be76bdddc875c1ca8bc975',
+      '55cc10a66be0f4d127b05c3753aafc71b889a83314f8c3d07ee166eca71c6432',
   'libLiteRt-linux-x64.so':
-      '263717ca654c628b0cc1bd169ef1824b9aa3b2626d005382141c8a83ebc63969',
+      'd9d45ecc6216a20a373800eeed435d4c8f93c7d80f909ef8d49d638041a7ffea',
   'libLiteRt-macos-arm64.dylib':
-      '1babc605b3edbfe6ddc652460566826ede430f563fe4bcd208a0babda957d6a9',
+      'c9dfebbe836a6454d12e93074b71e408e8a9fd5be1f3c7588f4afddeca2d76f2',
   'libLiteRt-macos-x64.dylib':
-      '1131ab4eddc3bca66e1f442d9ca8e4b69867ea87f590e7c58110e362572328fe',
+      '7ebabf5060084368f45f824590226df7a7458d755fccb740f4506850bfd0ad1d',
   'libLiteRt-windows-arm64.dll':
-      '2e8923067030ae9dd103a8f18ffc61b94042b49e9b805d9abf1dae84fcd81671',
+      'cdfce36e0d9e7c21047afbfdff8d06d0cef49cfc00b787465d70cf1fd5f0d796',
   'libLiteRt-windows-x64.dll':
-      '317a45a613339d59a08fc50b331f221375b5bb9eee4b1a07d153ee1cf7b9f301',
+      'ed39fd8d5dd7c709599692edafd26b2cf72ce058ee142d8bf7e7482236225e7d',
   'libLiteRtClGlAccelerator-android-arm.so':
-      'cd650406c90578b84eda30aace9e52574e97d637975b6b93a75af5b6500d2670',
+      '84e547f04c7dd6bcb0021f6ebcde4e9dfd2f75da00445d2018cf6fa12c5980d7',
   'libLiteRtClGlAccelerator-android-arm64.so':
-      '89e582f47e3d36c5bf5a644c063897d877c0ac2cafab45b1092ff1c8041aa859',
+      '3e16a192adf3388686c116f2923e2122d872ca118693e1bab47f52df067d7b4b',
   'libLiteRtClGlAccelerator-android-x64.so':
-      'f04c1f1c9d5ce2131f3102d6c9366ba15b638854c2abb7d2b310606636734722',
+      '0d70c4e5cd0aacec053df05c89a293a31137a5771dcfd31977b3cc82f3aa8147',
   'libLiteRtMetalAccelerator-ios-arm64-sim.dylib':
-      'f96d2403412137b605683ba24e2ce34b377145fa877cec701aa48c41e05a78ef',
+      'fef65030d7164460dcd191d3376f3dffc60b5cb3b56a02ba461ae2887b1b13b1',
   'libLiteRtMetalAccelerator-ios-arm64.dylib':
-      'fd4c95f61d0731b8cc4c43bb8ee4b6160de5ec5bf6f78727ec724535b8a8dd67',
+      '2a925ce40ec57cfefd5ce1f079339004d73cdae0a2066b863454d634948c58f5',
   'libLiteRtMetalAccelerator-macos-arm64.dylib':
-      'ffd97cf1cd8c05cd95587d77cbad6ad9eeaaba69fcc339be9f461ebcfc6c1478',
+      '52e97a7d272ec6a99e8061831ba419e47dfdd37c74e9724078934d96f75e8a70',
   'libLiteRtWebGpuAccelerator-linux-arm64.so':
-      '43e1837068ac28a4b786c21f2b70c6e6676e8a044e24f195162c22317eb4d39a',
+      '5a9b927567ce0ba604f6472af8b433c070dd3358dead0fe53b3b9b51bb374b73',
   'libLiteRtWebGpuAccelerator-linux-x64.so':
-      'c4343e7fa26a382432a48add27339f7a4b5d30502b3cca65a474bf6bcfc22d1e',
+      '77bb784ee7df6994f7d1428bd4ca7e8bfd7506bfba9e89a63de0b754593aeb43',
   'libLiteRtWebGpuAccelerator-windows-x64.dll':
-      '0533c725fa90919139b4ac67293eab62fad202645308d591a5624656da97730a',
+      'b48d84a426b356c5075f10591997b25958abdfb5f34eea0ec44ab652b8ad484f',
 };

@@ -1,6 +1,7 @@
 ## 0.1.8-wip
 
 - Update the prebuilt libraries to LiteRT [2.5.0](https://github.com/google-ai-edge/LiteRT/releases/tag/v2.5.0).
+- Use the prebuilt libraries of `binaries-2.5.0-20261217-c345e53696b7`.
 
 ## 0.1.7
 
