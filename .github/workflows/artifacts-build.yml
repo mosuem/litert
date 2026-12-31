@@ -46,8 +46,8 @@ permissions:
   contents: write
 
 env:
-  LITERT_VERSION: '2.5.0'
-  LITERT_COMMIT: 'e12b78b3e474e4e6f35cb9d15258d3f4b6d9c765'
+  LITERT_VERSION: '2.5.1'
+  LITERT_COMMIT: 'b8d23fb3c6332a3c5d3c529afa081c5a8765546f'
 
 jobs:
   # Pull requests only build the libraries when they change the native build.
